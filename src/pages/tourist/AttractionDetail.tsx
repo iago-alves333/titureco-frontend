@@ -3,6 +3,7 @@ import type { FormEvent, ChangeEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { MapContainer, TileLayer, Marker } from 'react-leaflet';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, Calendar, Star, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '@/services/api';
 import type {
@@ -13,14 +14,13 @@ import type {
   ReservationRequest,
 } from '@/types/api';
 import { useAuth } from '@/contexts/AuthContext';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
-import attractionImages from '@/data/attraction-images.json';
 import { TILE_ATTRIBUTION, TILE_URL } from '@/lib/leaflet';
-import { formatBRL, getErrorMessage, toLocalDateISO } from '@/lib/utils';
+import { cn, formatBRL, formatPlural, getAttractionImage, getErrorMessage, toLocalDateISO } from '@/lib/utils';
 import { usePageTitle } from '@/lib/hooks';
 
 export default function AttractionDetail() {
@@ -44,7 +44,7 @@ export default function AttractionDetail() {
     },
   });
 
-  usePageTitle(attraction?.title ?? 'Detalhes da Atração');
+  usePageTitle(attraction?.title ?? 'Detalhes do passeio');
 
   const { data: reviews = [] } = useQuery({
     queryKey: ['reviews', 'attraction', id],
@@ -85,14 +85,14 @@ export default function AttractionDetail() {
       await api.post('/api/v1/reservations', body);
     },
     onSuccess: () => {
-      toast.success('Reserva criada com sucesso!');
+      toast.success('Reserva criada.');
       setReserveDate('');
       setReserveHour('09:00');
       queryClient.invalidateQueries({ queryKey: ['reservations', 'mine', user?.id] });
       queryClient.invalidateQueries({ queryKey: ['attraction', id] });
     },
     onError: (err) => {
-      toast.error(getErrorMessage(err, 'Erro ao reservar. Verifique a data ou tente novamente.'));
+      toast.error(getErrorMessage(err, 'Não foi possível concluir a reserva. Verifique a data e tente novamente.'));
     },
   });
 
@@ -107,14 +107,14 @@ export default function AttractionDetail() {
       }
     },
     onSuccess: () => {
-      toast.success(editingReviewId ? 'Avaliação atualizada!' : 'Avaliação enviada!');
+      toast.success(editingReviewId ? 'Avaliação atualizada.' : 'Avaliação publicada.');
       setEditingReviewId(null);
       setComment('');
       queryClient.invalidateQueries({ queryKey: ['reviews', 'attraction', id] });
       queryClient.invalidateQueries({ queryKey: ['attraction', id] });
     },
     onError: (err) => {
-      toast.error(getErrorMessage(err, 'Erro ao salvar avaliação.'));
+      toast.error(getErrorMessage(err, 'Não foi possível salvar a avaliação.'));
     },
   });
 
@@ -130,7 +130,7 @@ export default function AttractionDetail() {
       queryClient.invalidateQueries({ queryKey: ['attraction', id] });
     },
     onError: (err) => {
-      toast.error(getErrorMessage(err, 'Erro ao excluir avaliação.'));
+      toast.error(getErrorMessage(err, 'Não foi possível excluir a avaliação.'));
     },
   });
 
@@ -139,7 +139,7 @@ export default function AttractionDetail() {
     if (!reserveDate) return;
     const selected = new Date(`${reserveDate}T${reserveHour}:00`);
     if (Number.isNaN(selected.getTime()) || selected <= new Date()) {
-      toast.error('A data e horário da reserva devem estar no futuro.');
+      toast.error('A data e o horário da reserva precisam estar no futuro.');
       return;
     }
     reserveMutation.mutate();
@@ -152,14 +152,16 @@ export default function AttractionDetail() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-8 space-y-6 animate-pulse">
-        <div className="grid md:grid-cols-2 gap-6">
-          <div className="h-64 md:h-80 rounded-xl bg-muted" />
-          <div className="space-y-4">
-            <div className="h-7 w-2/3 rounded bg-muted" />
-            <div className="h-16 rounded bg-muted" />
-            <div className="h-6 w-1/2 rounded bg-muted" />
-            <div className="h-40 rounded-lg bg-muted" />
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 space-y-6 animate-pulse">
+        <div className="h-5 w-36 rounded bg-muted" />
+        <div className="grid lg:grid-cols-12 gap-8">
+          <div className="lg:col-span-7 space-y-4">
+            <div className="aspect-[16/10] rounded-xl bg-muted" />
+            <div className="h-8 w-2/3 rounded bg-muted" />
+            <div className="h-20 rounded bg-muted" />
+          </div>
+          <div className="lg:col-span-5">
+            <div className="h-72 rounded-xl bg-muted" />
           </div>
         </div>
       </div>
@@ -168,140 +170,225 @@ export default function AttractionDetail() {
 
   if (!attraction) {
     return (
-      <div className="text-center py-28 space-y-3">
-        <p className="text-muted-foreground">Atração não encontrada.</p>
-        <Link to="/" className="text-sm text-primary underline">
-          Voltar para Explorar
+      <div className="mx-auto max-w-lg px-4 py-24 text-center space-y-4">
+        <h1 className="font-heading text-2xl font-normal text-foreground">
+          Passeio não encontrado
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          O passeio informado não existe ou foi removido pelo guia.
+        </p>
+        <Link to="/" className={cn(buttonVariants({ variant: 'outline' }), 'h-10 px-4')}>
+          Voltar para passeios
         </Link>
       </div>
     );
   }
 
   const a = attraction;
-  const imageUrl =
-    (attractionImages as Record<string, string>)[a.id] ||
-    `https://picsum.photos/seed/${a.id}/600/400`;
+  const imageUrl = getAttractionImage(a.id, 1200, 800);
+  const avgRating = Number(a.ratingAverage || 0).toFixed(1);
+  const reviewCount = a.reviewCount || 0;
+  const spots = a.availableSpots || 0;
   const now = new Date();
   const tomorrowIso = toLocalDateISO(
     new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1),
   );
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 space-y-8">
-      {/* ── Header ──────────────────────────────────────────── */}
-      <div className="grid md:grid-cols-2 gap-6">
-        <img
-          src={imageUrl}
-          alt={a.title}
-          className="w-full h-64 md:h-80 object-cover rounded-xl"
-        />
-        <div className="space-y-3">
-          <h1 className="text-2xl font-bold">{a.title}</h1>
-          <p className="text-muted-foreground">{a.description || 'Sem descrição.'}</p>
-          <div className="flex flex-wrap gap-4 text-sm items-center">
-            <span className="font-semibold text-primary text-lg">{formatBRL(a.price)}</span>
-            <span aria-label={`Nota média ${Number(a.ratingAverage || 0).toFixed(1)} de 5`}>
-              ★ {Number(a.ratingAverage || 0).toFixed(1)} ({a.reviewCount || 0} avaliações)
-            </span>
-            <span>{a.availableSpots || 0} vagas/dia</span>
-          </div>
-          <p className="text-xs text-muted-foreground">Guia: {a.guideName}</p>
+    <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-6 pb-16 space-y-10">
+      <Link
+        to="/"
+        className={cn(
+          buttonVariants({ variant: 'ghost', size: 'default' }),
+          '-ml-2 h-10 px-2.5 text-muted-foreground hover:text-foreground',
+        )}
+      >
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        Voltar para passeios
+      </Link>
 
-          <div className="h-40 rounded-lg overflow-hidden border border-border">
-            <MapContainer
-              center={[a.latitude, a.longitude]}
-              zoom={14}
-              className="h-full w-full"
-              zoomControl={false}
-              dragging={false}
-              scrollWheelZoom={false}
-            >
-              <TileLayer attribution={TILE_ATTRIBUTION} url={TILE_URL} />
-              <Marker position={[a.latitude, a.longitude]} />
-            </MapContainer>
+      {/* ── Main 12-Col Editorial Split ──────────────────────── */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="lg:col-span-7 space-y-6">
+          <div className="overflow-hidden rounded-xl border border-border bg-muted aspect-[16/10]">
+            <img
+              src={imageUrl}
+              alt={a.title}
+              className="h-full w-full object-cover"
+            />
+          </div>
+
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+              <span>Guia: <strong className="font-medium text-foreground">{a.guideName}</strong></span>
+              <span
+                className="inline-flex items-center gap-1 tabular-nums"
+                aria-label={`Nota média ${avgRating} de 5 em ${formatPlural(reviewCount, 'avaliação', 'avaliações')}`}
+              >
+                <Star className="size-4 fill-amber-500 text-amber-500" aria-hidden="true" />
+                <strong className="font-medium text-foreground">{avgRating}</strong>
+                <span>({formatPlural(reviewCount, 'avaliação', 'avaliações')})</span>
+              </span>
+            </div>
+
+            <h1 className="font-heading text-3xl sm:text-4xl font-normal leading-tight tracking-tight text-foreground">
+              {a.title}
+            </h1>
+
+            <p className="text-base leading-relaxed text-muted-foreground">
+              {a.description || 'Sem descrição cadastrada pelo guia.'}
+            </p>
+          </div>
+
+          <div className="space-y-2.5">
+            <h2 className="font-heading text-xl font-normal text-foreground">
+              Localização no mapa
+            </h2>
+            <div className="h-56 sm:h-64 rounded-xl overflow-hidden border border-border">
+              <MapContainer
+                center={[a.latitude, a.longitude]}
+                zoom={14}
+                className="h-full w-full"
+                zoomControl={false}
+                dragging={false}
+                scrollWheelZoom={false}
+              >
+                <TileLayer attribution={TILE_ATTRIBUTION} url={TILE_URL} />
+                <Marker position={[a.latitude, a.longitude]} />
+              </MapContainer>
+            </div>
           </div>
         </div>
+
+        {/* ── Sticky Booking Panel ───────────────────────────── */}
+        <aside className="lg:col-span-5 lg:sticky lg:top-24">
+          <div className="rounded-xl border border-border bg-card p-5 sm:p-6 space-y-5 shadow-sm">
+            <div className="flex items-baseline justify-between gap-4 border-b border-border/80 pb-4">
+              <div>
+                <p className="text-xs text-muted-foreground">Preço por pessoa</p>
+                <p className="text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+                  {formatBRL(a.price)}
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground tabular-nums">
+                <Users className="size-3.5" aria-hidden="true" />
+                {formatPlural(spots, 'vaga/dia', 'vagas/dia')}
+              </span>
+            </div>
+
+            {user?.role === 'TOURIST' && (
+              <form onSubmit={handleReserve} className="space-y-4">
+                <h2 className="font-heading text-xl font-normal text-foreground">
+                  Reservar passeio
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="reserveDate">Data</Label>
+                    <Input
+                      id="reserveDate"
+                      type="date"
+                      min={tomorrowIso}
+                      value={reserveDate}
+                      className="h-11 bg-background"
+                      onClick={(e) => {
+                        try {
+                          (e.target as HTMLInputElement).showPicker();
+                        } catch {
+                          // ignore on browsers without showPicker
+                        }
+                      }}
+                      onChange={(e: ChangeEvent<HTMLInputElement>) => setReserveDate(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="reserveHour">Horário</Label>
+                    <select
+                      id="reserveHour"
+                      value={reserveHour}
+                      onChange={(e) => setReserveHour(e.target.value)}
+                      className="flex h-11 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                      required
+                    >
+                      {Array.from({ length: 24 }, (_, i) => {
+                        const h = i.toString().padStart(2, '0');
+                        return (
+                          <option key={h} value={`${h}:00`}>
+                            {h}:00
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                </div>
+                <Button
+                  type="submit"
+                  className="h-11 w-full gap-2"
+                  disabled={reserveMutation.isPending}
+                >
+                  <Calendar className="size-4" aria-hidden="true" />
+                  {reserveMutation.isPending ? 'Reservando…' : 'Confirmar reserva'}
+                </Button>
+              </form>
+            )}
+
+            {!user && (
+              <div className="space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  Entre com uma conta de turista para escolher data, reservar vagas e avaliar após concluir o passeio.
+                </p>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <Link
+                    to="/login"
+                    className={cn(buttonVariants({ size: 'default' }), 'h-11 flex-1')}
+                  >
+                    Entrar para reservar
+                  </Link>
+                  <Link
+                    to="/register"
+                    className={cn(buttonVariants({ variant: 'outline', size: 'default' }), 'h-11 flex-1')}
+                  >
+                    Criar conta
+                  </Link>
+                </div>
+              </div>
+            )}
+
+            {user && user.role !== 'TOURIST' && (
+              <p className="text-sm text-muted-foreground">
+                Agendamentos de passeio estão disponíveis para contas de turista.
+              </p>
+            )}
+          </div>
+        </aside>
       </div>
 
       <Separator />
 
-      {/* ── Reserve (TOURIST only) ─────────────────────────── */}
-      {user?.role === 'TOURIST' && (
-        <section className="space-y-3">
-          <h2 className="text-lg font-semibold">Reservar esta atração</h2>
-          <form onSubmit={handleReserve} className="flex flex-wrap gap-3 items-end">
-            <div className="space-y-1">
-              <Label htmlFor="reserveDate">Data</Label>
-              <Input
-                id="reserveDate"
-                type="date"
-                min={tomorrowIso}
-                value={reserveDate}
-                onClick={(e) => {
-                  try {
-                    (e.target as HTMLInputElement).showPicker();
-                  } catch {
-                    // ignore on browsers without showPicker
-                  }
-                }}
-                onChange={(e: ChangeEvent<HTMLInputElement>) => setReserveDate(e.target.value)}
-                required
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="reserveHour">Horário</Label>
-              <select
-                id="reserveHour"
-                value={reserveHour}
-                onChange={(e) => setReserveHour(e.target.value)}
-                className="flex h-8 w-28 rounded-lg border border-input bg-background px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                required
-              >
-                {Array.from({ length: 24 }, (_, i) => {
-                  const h = i.toString().padStart(2, '0');
-                  return (
-                    <option key={h} value={`${h}:00`}>
-                      {h}:00
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
-            <Button type="submit" disabled={reserveMutation.isPending}>
-              {reserveMutation.isPending ? 'Reservando…' : 'Reservar'}
-            </Button>
-          </form>
-        </section>
-      )}
-
-      {!user && (
-        <p className="text-sm text-muted-foreground">
-          <Link to="/login" className="text-primary underline">
-            Faça login
-          </Link>{' '}
-          como turista para reservar e avaliar esta atração.
-        </p>
-      )}
-
-      <Separator />
-
       {/* ── Reviews ────────────────────────────────────────── */}
-      <section className="space-y-4">
-        <h2 className="text-lg font-semibold">Avaliações</h2>
+      <section className="max-w-3xl space-y-5">
+        <div className="flex items-baseline justify-between gap-4">
+          <h2 className="font-heading text-2xl font-normal text-foreground">
+            Avaliações
+          </h2>
+          <span className="text-sm text-muted-foreground tabular-nums">
+            {formatPlural(reviews.length, 'avaliação', 'avaliações')}
+          </span>
+        </div>
 
         {user?.role === 'TOURIST' && !hasCompletedReservation && !myReview && (
-          <p className="text-xs text-muted-foreground rounded-lg border border-border bg-muted/40 px-3 py-2">
-            As avaliações ficam disponíveis após você realizar e concluir uma reserva nesta atração.
+          <p className="text-sm text-muted-foreground rounded-xl border border-border bg-card px-4 py-3">
+            A avaliação é liberada após a conclusão de uma reserva neste passeio.
           </p>
         )}
 
         {user?.role === 'TOURIST' && (hasCompletedReservation || editingReviewId) && (!myReview || editingReviewId) && (
           <form
             onSubmit={handleReview}
-            className="space-y-3 p-4 rounded-xl border border-border bg-card shadow-sm"
+            className="space-y-4 p-5 rounded-xl border border-border bg-card"
           >
-            <div className="flex items-center gap-3">
-              <Label>Nota:</Label>
+            <div className="flex flex-wrap items-center gap-3">
+              <Label>Nota</Label>
               <div className="flex gap-1" role="radiogroup" aria-label="Nota de 1 a 5 estrelas">
                 {[1, 2, 3, 4, 5].map((n) => (
                   <button
@@ -310,9 +397,10 @@ export default function AttractionDetail() {
                     aria-label={`${n} de 5 estrelas`}
                     aria-pressed={n === rating}
                     onClick={() => setRating(n)}
-                    className={`text-xl transition-colors cursor-pointer ${
-                      n <= rating ? 'text-amber-500' : 'text-muted-foreground/30'
-                    }`}
+                    className={cn(
+                      'inline-flex size-11 items-center justify-center rounded-lg text-2xl transition-colors cursor-pointer hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                      n <= rating ? 'text-amber-500' : 'text-muted-foreground/30',
+                    )}
                   >
                     ★
                   </button>
@@ -321,25 +409,26 @@ export default function AttractionDetail() {
             </div>
             <Textarea
               aria-label="Comentário da avaliação"
-              placeholder="Deixe um comentário (opcional, máx. 500 caracteres)"
+              placeholder="Escreva como foi o passeio (opcional, máx. 500 caracteres)"
               value={comment}
               onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setComment(e.target.value)}
               maxLength={500}
-              rows={2}
+              rows={3}
+              className="bg-background"
             />
-            <div className="flex gap-2">
-              <Button type="submit" size="sm" disabled={saveReviewMutation.isPending}>
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" className="h-10 px-4" disabled={saveReviewMutation.isPending}>
                 {saveReviewMutation.isPending
                   ? 'Salvando…'
                   : editingReviewId
-                    ? 'Salvar Alterações'
-                    : 'Enviar Avaliação'}
+                    ? 'Salvar alterações'
+                    : 'Publicar avaliação'}
               </Button>
               {editingReviewId && (
                 <Button
                   type="button"
-                  size="sm"
                   variant="ghost"
+                  className="h-10 px-4"
                   onClick={() => setEditingReviewId(null)}
                 >
                   Cancelar
@@ -350,36 +439,38 @@ export default function AttractionDetail() {
         )}
 
         {reviews.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Ainda sem avaliações.</p>
+          <p className="text-sm text-muted-foreground">Ainda não há avaliações para este passeio.</p>
         ) : (
           <div className="space-y-3">
             {reviews.map((r) => {
               const isMine = user?.id === r.touristId;
               return (
-                <div
+                <article
                   key={r.id}
-                  className="p-3 rounded-lg border border-border bg-muted/40 space-y-1"
+                  className="p-4 rounded-xl border border-border bg-card space-y-2"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-sm">{r.touristName}</span>
+                    <span className="font-medium text-sm text-foreground">{r.touristName}</span>
                     <span
-                      className="text-amber-500 text-sm"
+                      className="text-amber-500 text-sm tracking-tight"
                       aria-label={`${r.rating} de 5 estrelas`}
                     >
                       {'★'.repeat(r.rating)}
                       {'☆'.repeat(5 - r.rating)}
                     </span>
                   </div>
-                  {r.comment && <p className="text-sm text-muted-foreground">{r.comment}</p>}
+                  {r.comment && (
+                    <p className="text-sm leading-relaxed text-muted-foreground">{r.comment}</p>
+                  )}
                   <div className="flex items-center justify-between pt-1">
-                    <p className="text-xs text-muted-foreground/70">
+                    <time className="text-xs text-muted-foreground/80 tabular-nums">
                       {new Date(r.createdAt).toLocaleDateString('pt-BR')}
-                    </p>
+                    </time>
                     {isMine && (
                       <div className="flex gap-2">
                         <Button
                           type="button"
-                          size="xs"
+                          size="sm"
                           variant="ghost"
                           onClick={() => {
                             setEditingReviewId(r.id);
@@ -391,7 +482,7 @@ export default function AttractionDetail() {
                         </Button>
                         <Button
                           type="button"
-                          size="xs"
+                          size="sm"
                           variant="destructive"
                           disabled={deleteReviewMutation.isPending}
                           onClick={() => deleteReviewMutation.mutate(r.id)}
@@ -401,7 +492,7 @@ export default function AttractionDetail() {
                       </div>
                     )}
                   </div>
-                </div>
+                </article>
               );
             })}
           </div>

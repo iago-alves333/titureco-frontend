@@ -1,6 +1,8 @@
 import { type ClassValue, clsx } from 'clsx'
 import { twMerge } from 'tailwind-merge'
 import { z } from 'zod'
+import attractionImages from '@/data/attraction-images.json'
+import type { Role, Status } from '@/types/api'
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -10,6 +12,37 @@ const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' 
 
 export function formatBRL(value: number | string | null | undefined): string {
   return brl.format(Number(value) || 0)
+}
+
+export function formatPlural(count: number, singular: string, plural: string): string {
+  return `${count} ${count === 1 ? singular : plural}`
+}
+
+export const STATUS_LABELS: Record<Status, string> = {
+  PENDING: 'Pendente',
+  CONFIRMED: 'Confirmada',
+  COMPLETED: 'Concluída',
+  CANCELLED: 'Cancelada',
+}
+
+export const STATUS_BADGE_CLASSES: Record<Status, string> = {
+  PENDING: 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30',
+  CONFIRMED: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30',
+  COMPLETED: 'bg-sky-500/15 text-sky-800 dark:text-sky-300 border-sky-500/30',
+  CANCELLED: 'bg-red-500/15 text-red-800 dark:text-red-300 border-red-500/30',
+}
+
+export const ROLE_LABELS: Record<Role, string> = {
+  TOURIST: 'Turista',
+  GUIDE: 'Guia',
+  ADMIN: 'Admin',
+}
+
+export function getAttractionImage(id: string, width = 800, height = 600): string {
+  return (
+    (attractionImages as Record<string, string>)[id] ||
+    `https://picsum.photos/seed/${id}/${width}/${height}`
+  )
 }
 
 export function toLocalDateISO(date: Date = new Date()): string {
