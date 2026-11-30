@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import api from '@/services/api';
 import type { ReservationResponse, SpringPage, Status } from '@/types/api';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
   Table,
@@ -14,23 +14,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { getErrorMessage } from '@/lib/utils';
+import { cn, getErrorMessage, STATUS_BADGE_CLASSES, STATUS_LABELS } from '@/lib/utils';
 import { usePageTitle } from '@/lib/hooks';
 import { useAuth } from '@/contexts/AuthContext';
-
-const STATUS_LABELS: Record<Status, string> = {
-  PENDING: 'Pendente',
-  CONFIRMED: 'Confirmada',
-  COMPLETED: 'Concluída',
-  CANCELLED: 'Cancelada',
-};
-
-const STATUS_COLORS: Record<Status, string> = {
-  PENDING: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
-  CONFIRMED: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
-  COMPLETED: 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30',
-  CANCELLED: 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30',
-};
 
 export default function MyReservations() {
   usePageTitle('Minhas Reservas');
@@ -65,20 +51,23 @@ export default function MyReservations() {
     filter === 'ALL' ? reservations : reservations.filter((r) => r.status === filter);
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">Minhas Reservas</h1>
+    <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-8 pb-16 space-y-6">
+      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-border/80 pb-6">
+        <div className="space-y-1.5">
+          <h1 className="font-heading text-3xl sm:text-4xl font-normal tracking-tight text-foreground">
+            Minhas reservas
+          </h1>
           <p className="text-sm text-muted-foreground">
-            Acompanhe o status dos seus passeios e gerencie suas reservas
+            Cancele agendamentos pendentes ou confirmados e avalie passeios concluídos.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por status">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por status">
           {(['ALL', 'PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'] as const).map((st) => (
             <Button
               key={st}
-              size="xs"
+              size="sm"
+              className="h-9 px-3"
               variant={filter === st ? 'default' : 'outline'}
               onClick={() => setFilter(st)}
             >
@@ -95,19 +84,24 @@ export default function MyReservations() {
           ))}
         </div>
       ) : filtered.length === 0 ? (
-        <div className="text-center py-16 space-y-2">
-          <p className="text-muted-foreground">Nenhuma reserva encontrada.</p>
-          <Link to="/" className="text-sm text-primary underline">
-            Explorar atrações disponíveis
-          </Link>
+        <div className="rounded-xl border border-border bg-card px-6 py-16 text-center space-y-3">
+          <p className="text-base font-medium text-foreground">Nenhuma reserva encontrada.</p>
+          <div>
+            <Link
+              to="/"
+              className={cn(buttonVariants({ variant: 'outline', size: 'default' }), 'h-10 px-4')}
+            >
+              Explorar atrações disponíveis
+            </Link>
+          </div>
         </div>
       ) : (
-        <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
+        <div className="rounded-xl border border-border bg-card shadow-sm overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Atração</TableHead>
-                <TableHead>Data Reservada</TableHead>
+                <TableHead>Data reservada</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
@@ -118,26 +112,26 @@ export default function MyReservations() {
                   <TableCell className="font-medium">
                     <Link
                       to={`/attractions/${r.attractionId}`}
-                      className="hover:underline text-primary"
+                      className="text-foreground hover:text-primary hover:underline"
                     >
                       {r.attractionTitle || 'Ver atração'}
                     </Link>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="tabular-nums text-muted-foreground whitespace-nowrap">
                     {new Date(r.reservedFor).toLocaleString('pt-BR', {
                       dateStyle: 'short',
                       timeStyle: 'short',
                     })}
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline" className={STATUS_COLORS[r.status] || ''}>
+                    <Badge variant="outline" className={STATUS_BADGE_CLASSES[r.status] || ''}>
                       {STATUS_LABELS[r.status] ?? r.status}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="text-right whitespace-nowrap">
                     {(r.status === 'PENDING' || r.status === 'CONFIRMED') && (
                       <Button
-                        size="xs"
+                        size="sm"
                         variant="destructive"
                         disabled={cancelMutation.isPending}
                         onClick={() => cancelMutation.mutate(r.id)}
@@ -148,7 +142,7 @@ export default function MyReservations() {
                     {r.status === 'COMPLETED' && (
                       <Link
                         to={`/attractions/${r.attractionId}`}
-                        className="text-xs text-primary hover:underline"
+                        className="text-sm font-medium text-primary hover:underline"
                       >
                         Avaliar passeio
                       </Link>

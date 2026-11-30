@@ -50,71 +50,98 @@ export default function Register() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4">
-      <Card className="w-full max-w-md border border-border bg-card shadow-sm">
-        <CardHeader className="text-center">
-          <CardTitle className="text-3xl font-bold tracking-tight text-foreground">
-            <Link to="/">Titureco</Link>
-          </CardTitle>
-          <CardDescription className="text-muted-foreground">
-            Crie sua conta para explorar atrações
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-            <div className="space-y-1.5">
-              <Label htmlFor="name">Nome</Label>
-              <Input
-                id="name"
-                placeholder="Seu nome"
-                autoComplete="name"
-                aria-invalid={Boolean(errors.name)}
-                {...register('name')}
-              />
-              {errors.name && (
-                <p className="text-xs text-destructive">{errors.name.message}</p>
-              )}
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="email">E-mail</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="seu@email.com"
-                autoComplete="email"
-                aria-invalid={Boolean(errors.email)}
-                {...register('email')}
-              />
-              {errors.email && (
-                <p className="text-xs text-destructive">{errors.email.message}</p>
-              )}
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="password">Senha</Label>
-              <Input
-                id="password"
-                type="password"
-                placeholder="Mínimo 6 caracteres"
-                autoComplete="new-password"
-                aria-invalid={Boolean(errors.password)}
-                {...register('password')}
-              />
-              {errors.password && (
-                <p className="text-xs text-destructive">{errors.password.message}</p>
-              )}
-            </div>
-            <Button type="submit" className="w-full" disabled={isSubmitting}>
-              {isSubmitting ? 'Criando…' : 'Criar Conta'}
-            </Button>
-            <p className="text-center text-sm text-muted-foreground">
-              Já tem conta?{' '}
-              <Link to="/login" className="text-primary underline underline-offset-2">
-                Entrar
-              </Link>
+    <main className="min-h-screen bg-background px-4 sm:px-6 py-10 flex items-center">
+      <div className="mx-auto grid w-full max-w-5xl grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        <section className="lg:col-span-6 space-y-5">
+          <Link
+            to="/"
+            className="inline-block font-heading text-2xl font-medium tracking-tight text-foreground hover:text-primary transition-colors"
+          >
+            Titureco
+          </Link>
+          <div className="space-y-3">
+            <h1 className="font-heading text-3xl sm:text-4xl font-normal leading-tight tracking-tight text-foreground">
+              Crie sua conta de turista
+            </h1>
+            <p className="text-base text-muted-foreground max-w-md">
+              Agende passeios com guias locais, acompanhe o status das reservas e avalie os roteiros concluídos.
             </p>
-          </form>
-        </CardContent>
-      </Card>
+          </div>
+          <ul className="hidden lg:block space-y-2 border-t border-border/80 pt-5 text-sm text-muted-foreground">
+            <li>• Cancelamento direto para reservas pendentes ou confirmadas</li>
+            <li>• Histórico completo de agendamentos em um só lugar</li>
+            <li>• Controle de nome, e-mail e senha no seu perfil</li>
+          </ul>
+        </section>
+
+        <Card className="lg:col-span-6 w-full max-w-md lg:justify-self-end border border-border bg-card shadow-sm">
+          <CardHeader className="space-y-1">
+            <CardTitle className="font-heading text-2xl font-normal text-foreground">
+              Criar conta
+            </CardTitle>
+            <CardDescription className="text-muted-foreground">
+              Preencha seus dados básicos para começar.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+              <div className="space-y-1.5">
+                <Label htmlFor="name">Nome</Label>
+                <Input
+                  id="name"
+                  placeholder="Seu nome completo"
+                  autoComplete="name"
+                  className="h-11 bg-background"
+                  aria-invalid={Boolean(errors.name)}
+                  {...register('name')}
+                />
+                {errors.name && (
+                  <p className="text-xs text-destructive">{errors.name.message}</p>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="email">E-mail</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="voce@exemplo.com"
+                  autoComplete="email"
+                  className="h-11 bg-background"
+                  aria-invalid={Boolean(errors.email)}
+                  {...register('email')}
+                />
+                {errors.email && (
+                  <p className="text-xs text-destructive">{errors.email.message}</p>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="password">Senha</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  placeholder="Mínimo 6 caracteres"
+                  autoComplete="new-password"
+                  className="h-11 bg-background"
+                  aria-invalid={Boolean(errors.password)}
+                  {...register('password')}
+                />
+                {errors.password && (
+                  <p className="text-xs text-destructive">{errors.password.message}</p>
+                )}
+              </div>
+              <Button type="submit" className="h-11 w-full" disabled={isSubmitting}>
+                {isSubmitting ? 'Criando…' : 'Criar conta'}
+              </Button>
+              <p className="pt-1 text-center text-sm text-muted-foreground">
+                Já tem conta?{' '}
+                <Link to="/login" className="font-medium text-primary underline underline-offset-4">
+                  Entrar
+                </Link>
+              </p>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
     </main>
   );
 }

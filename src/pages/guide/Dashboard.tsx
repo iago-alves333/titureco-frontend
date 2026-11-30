@@ -121,74 +121,63 @@ export default function GuideDashboard() {
       : '0.0';
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">Dashboard do Guia</h1>
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 pt-8 pb-16 space-y-8">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between border-b border-border/80 pb-6">
+        <div className="space-y-1.5">
+          <h1 className="font-heading text-3xl sm:text-4xl font-normal tracking-tight text-foreground">
+            Painel do guia
+          </h1>
           <p className="text-sm text-muted-foreground">
-            Acompanhe métricas, reservas e gerencie suas atrações cadastradas
+            Resumo de reservas, notas médias e gestão dos seus passeios cadastrados.
           </p>
         </div>
-        <Link to="/guide/map" className={cn(buttonVariants({ size: 'default' }))}>
-          + Cadastrar no Mapa
+        <Link
+          to="/guide/map"
+          className={cn(buttonVariants({ size: 'default' }), 'h-11 px-4 w-full sm:w-auto')}
+        >
+          + Cadastrar no mapa
         </Link>
       </div>
 
-      {/* ── Metrics + Status Breakdown ───────────────────────── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="border border-border bg-card shadow-sm">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-medium text-muted-foreground">
-              Atrações Cadastradas
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold">{totalAttractions}</p>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border bg-card shadow-sm">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-medium text-muted-foreground">
-              Total de Reservas
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold">{totalReservations}</p>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border bg-card shadow-sm">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-medium text-muted-foreground">
-              Confirmadas / Concluídas
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold">{activeOrDone}</p>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border bg-card shadow-sm">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-medium text-muted-foreground">
-              Nota Média Geral
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold">★ {avgRating}</p>
-          </CardContent>
-        </Card>
-      </div>
+      {/* ── Operational KPI Strip ────────────────────────────── */}
+      <section
+        aria-label="Indicadores operacionais"
+        className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-border rounded-xl border border-border bg-card shadow-sm overflow-hidden"
+      >
+        <div className="p-5 space-y-1">
+          <p className="text-xs font-medium text-muted-foreground">Passeios cadastrados</p>
+          <p className="font-heading text-3xl font-normal text-foreground tabular-nums">
+            {totalAttractions}
+          </p>
+        </div>
+        <div className="p-5 space-y-1">
+          <p className="text-xs font-medium text-muted-foreground">Total de reservas</p>
+          <p className="font-heading text-3xl font-normal text-foreground tabular-nums">
+            {totalReservations}
+          </p>
+        </div>
+        <div className="p-5 space-y-1">
+          <p className="text-xs font-medium text-muted-foreground">Confirmadas e concluídas</p>
+          <p className="font-heading text-3xl font-normal text-foreground tabular-nums">
+            {activeOrDone}
+          </p>
+        </div>
+        <div className="p-5 space-y-1">
+          <p className="text-xs font-medium text-muted-foreground">Nota média geral</p>
+          <p className="font-heading text-3xl font-normal text-foreground tabular-nums">
+            ★ {avgRating}
+          </p>
+        </div>
+      </section>
 
       {totalReservations > 0 && (
         <Card className="border border-border bg-card shadow-sm">
           <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-semibold">
-              Reservas por Status
+            <CardTitle className="font-heading text-xl font-normal">
+              Reservas por status
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-3.5">
             <div
               className="flex h-3 w-full overflow-hidden rounded-full bg-muted"
               role="img"
@@ -208,14 +197,14 @@ export default function GuideDashboard() {
                 );
               })}
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs tabular-nums">
               {STATUS_META.map(({ status, label, barClass }) => {
                 const count = reservations.filter((r) => r.status === status).length;
                 return (
                   <div key={status} className="flex items-center gap-2">
                     <span className={cn('size-2.5 rounded-full shrink-0', barClass)} />
                     <span className="text-muted-foreground">{label}:</span>
-                    <span className="font-semibold">{count}</span>
+                    <span className="font-semibold text-foreground">{count}</span>
                   </div>
                 );
               })}
@@ -226,7 +215,7 @@ export default function GuideDashboard() {
 
       {/* ── Attractions Grid ─────────────────────────────────── */}
       <section className="space-y-4">
-        <h2 className="text-lg font-semibold">Minhas Atrações</h2>
+        <h2 className="font-heading text-2xl font-normal text-foreground">Meus passeios</h2>
 
         {isLoading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -235,38 +224,50 @@ export default function GuideDashboard() {
             ))}
           </div>
         ) : attractions.length === 0 ? (
-          <p className="text-center text-muted-foreground py-16">
-            Nenhuma atração cadastrada ainda.
-          </p>
+          <div className="rounded-xl border border-border bg-card px-6 py-16 text-center space-y-3">
+            <p className="text-base font-medium text-foreground">
+              Nenhum passeio cadastrado ainda.
+            </p>
+            <div>
+              <Link
+                to="/guide/map"
+                className={cn(buttonVariants({ variant: 'outline', size: 'default' }), 'h-10 px-4')}
+              >
+                Cadastrar primeiro passeio no mapa
+              </Link>
+            </div>
+          </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {attractions.map((a) => (
-              <div key={a.id} className="relative">
+              <div key={a.id} className="flex flex-col gap-2">
                 <AttractionCard attraction={a} />
-                <div className="absolute top-2 right-2 flex gap-1 z-10">
+                <div className="flex items-center gap-2">
                   <Link
                     to={`/guide/attractions/${a.id}/participants`}
-                    className={cn(buttonVariants({ size: 'xs', variant: 'secondary' }))}
+                    className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'h-9 flex-1 bg-card')}
                   >
                     Participantes
                   </Link>
                   <Button
                     type="button"
-                    size="xs"
-                    variant="secondary"
+                    size="sm"
+                    variant="outline"
+                    className="h-9 bg-card"
                     onClick={() => setEditing(a)}
                   >
                     Editar
                   </Button>
                   <Button
                     type="button"
-                    size="xs"
+                    size="sm"
                     variant="destructive"
+                    className="h-9"
                     aria-label={`Excluir ${a.title}`}
                     disabled={deleteMutation.isPending}
                     onClick={() => deleteMutation.mutate(a.id)}
                   >
-                    ✕
+                    Excluir
                   </Button>
                 </div>
               </div>
@@ -279,7 +280,7 @@ export default function GuideDashboard() {
       <Dialog open={Boolean(editing)} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Editar Atração</DialogTitle>
+            <DialogTitle className="font-heading text-2xl font-normal">Editar passeio</DialogTitle>
           </DialogHeader>
           <form
             onSubmit={handleSubmit((vals) => updateMutation.mutate(vals))}
@@ -290,6 +291,7 @@ export default function GuideDashboard() {
               <Label htmlFor="edit-title">Título</Label>
               <Input
                 id="edit-title"
+                className="h-10 bg-background"
                 aria-invalid={Boolean(errors.title)}
                 {...register('title')}
               />
@@ -302,6 +304,7 @@ export default function GuideDashboard() {
               <Textarea
                 id="edit-description"
                 rows={3}
+                className="bg-background"
                 aria-invalid={Boolean(errors.description)}
                 {...register('description')}
               />
@@ -317,6 +320,7 @@ export default function GuideDashboard() {
                   type="number"
                   step="0.01"
                   min={0}
+                  className="h-10 bg-background"
                   aria-invalid={Boolean(errors.price)}
                   {...register('price', { valueAsNumber: true })}
                 />
@@ -330,6 +334,7 @@ export default function GuideDashboard() {
                   id="edit-spots"
                   type="number"
                   min={0}
+                  className="h-10 bg-background"
                   aria-invalid={Boolean(errors.availableSpots)}
                   {...register('availableSpots', { valueAsNumber: true })}
                 />
@@ -345,6 +350,7 @@ export default function GuideDashboard() {
                   id="edit-lat"
                   type="number"
                   step="any"
+                  className="h-10 bg-background font-mono text-xs"
                   aria-invalid={Boolean(errors.latitude)}
                   {...register('latitude', { valueAsNumber: true })}
                 />
@@ -355,6 +361,7 @@ export default function GuideDashboard() {
                   id="edit-lng"
                   type="number"
                   step="any"
+                  className="h-10 bg-background font-mono text-xs"
                   aria-invalid={Boolean(errors.longitude)}
                   {...register('longitude', { valueAsNumber: true })}
                 />
@@ -362,10 +369,10 @@ export default function GuideDashboard() {
             </div>
             <Button
               type="submit"
-              className="w-full"
+              className="h-11 w-full"
               disabled={updateMutation.isPending}
             >
-              {updateMutation.isPending ? 'Salvando…' : 'Salvar Alterações'}
+              {updateMutation.isPending ? 'Salvando…' : 'Salvar alterações'}
             </Button>
           </form>
         </DialogContent>
