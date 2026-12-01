@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { getErrorMessage } from '@/lib/utils';
+import { getErrorMessage, ROLE_LABELS } from '@/lib/utils';
 import { usePageTitle } from '@/lib/hooks';
 
 const profileSchema = z.object({
@@ -76,44 +76,46 @@ export default function Profile() {
     onSuccess: async () => {
       await refreshUser();
       queryClient.invalidateQueries({ queryKey: ['auth', 'me', user?.id] });
-      toast.success('Perfil atualizado com sucesso!');
+      toast.success('Perfil atualizado.');
     },
     onError: (err) => {
-      toast.error(getErrorMessage(err, 'Erro ao atualizar perfil.'));
+      toast.error(getErrorMessage(err, 'Não foi possível atualizar o perfil.'));
     },
   });
 
   return (
-    <div className="mx-auto max-w-xl px-4 py-8">
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Meu Perfil</h1>
+    <div className="mx-auto max-w-2xl px-4 sm:px-6 pt-8 pb-16 space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border/80 pb-6">
+        <div className="space-y-1.5">
+          <h1 className="font-heading text-3xl sm:text-4xl font-normal tracking-tight text-foreground">
+            Meu perfil
+          </h1>
           <p className="text-sm text-muted-foreground">
-            Gerencie suas informações pessoais e credenciais de acesso
+            Atualize nome, e-mail de acesso ou senha da sua conta.
           </p>
         </div>
         {profile && (
-          <Badge variant="secondary" className="uppercase">
-            {profile.role}
+          <Badge variant="secondary" className="px-2.5 py-1 text-xs font-medium text-primary">
+            {ROLE_LABELS[profile.role]}
           </Badge>
         )}
       </div>
 
       <Card className="border border-border bg-card shadow-sm">
         <CardHeader>
-          <CardTitle>Dados da Conta</CardTitle>
+          <CardTitle className="font-heading text-xl font-normal">Dados da conta</CardTitle>
           <CardDescription>
             {profile?.createdAt
-              ? `Membro desde ${new Date(profile.createdAt).toLocaleDateString('pt-BR')}`
-              : 'Atualize seu nome, e-mail ou senha'}
+              ? `Conta criada em ${new Date(profile.createdAt).toLocaleDateString('pt-BR')}`
+              : 'Deixe e-mail ou senha em branco para manter os valores atuais.'}
           </CardDescription>
         </CardHeader>
         <CardContent>
           {isLoading ? (
             <div className="space-y-4 animate-pulse">
-              <div className="h-9 rounded bg-muted" />
-              <div className="h-9 rounded bg-muted" />
-              <div className="h-9 rounded bg-muted" />
+              <div className="h-11 rounded-lg bg-muted" />
+              <div className="h-11 rounded-lg bg-muted" />
+              <div className="h-11 rounded-lg bg-muted" />
             </div>
           ) : (
             <form
@@ -126,6 +128,7 @@ export default function Profile() {
                 <Input
                   id="name"
                   autoComplete="name"
+                  className="h-11 bg-background"
                   aria-invalid={Boolean(errors.name)}
                   {...register('name')}
                 />
@@ -144,8 +147,9 @@ export default function Profile() {
                 <Input
                   id="email"
                   type="email"
-                  placeholder="Novo e-mail (deixe em branco para manter o atual)"
+                  placeholder="Novo e-mail (opcional)"
                   autoComplete="email"
+                  className="h-11 bg-background"
                   aria-invalid={Boolean(errors.email)}
                   {...register('email')}
                 />
@@ -161,6 +165,7 @@ export default function Profile() {
                   type="password"
                   placeholder="Deixe em branco para manter a atual"
                   autoComplete="new-password"
+                  className="h-11 bg-background"
                   aria-invalid={Boolean(errors.password)}
                   {...register('password')}
                 />
@@ -172,9 +177,9 @@ export default function Profile() {
               <Button
                 type="submit"
                 disabled={updateMutation.isPending}
-                className="w-full sm:w-auto"
+                className="h-11 w-full sm:w-auto px-6"
               >
-                {updateMutation.isPending ? 'Salvando…' : 'Salvar Alterações'}
+                {updateMutation.isPending ? 'Salvando…' : 'Salvar alterações'}
               </Button>
             </form>
           )}

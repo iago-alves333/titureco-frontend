@@ -14,11 +14,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { getErrorMessage } from '@/lib/utils';
+import { getErrorMessage, ROLE_LABELS } from '@/lib/utils';
 import { usePageTitle } from '@/lib/hooks';
 
 export default function AdminUsers() {
-  usePageTitle('Painel Admin · Usuários');
+  usePageTitle('Administração · Usuários');
   const { user: currentUser } = useAuth();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(0);
@@ -38,11 +38,11 @@ export default function AdminUsers() {
       await api.patch(`/api/v1/users/${userId}/promote-guide`);
     },
     onSuccess: () => {
-      toast.success('Usuário promovido a Guia com sucesso!');
+      toast.success('Usuário promovido a guia.');
       queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
     },
     onError: (err) => {
-      toast.error(getErrorMessage(err, 'Erro ao promover usuário.'));
+      toast.error(getErrorMessage(err, 'Não foi possível promover o usuário.'));
     },
   });
 
@@ -58,7 +58,7 @@ export default function AdminUsers() {
       toast.error(
         getErrorMessage(
           err,
-          'Não foi possível excluir o usuário. Verifique se há registros vinculados.',
+          'Não foi possível excluir o usuário. Verifique se há passeios ou reservas vinculados.',
         ),
       );
     },
@@ -68,33 +68,35 @@ export default function AdminUsers() {
   const totalPages = data?.totalPages ?? 1;
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Administração de Usuários</h1>
+    <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-8 pb-16 space-y-6">
+      <div className="border-b border-border/80 pb-6 space-y-1.5">
+        <h1 className="font-heading text-3xl sm:text-4xl font-normal tracking-tight text-foreground">
+          Usuários
+        </h1>
         <p className="text-sm text-muted-foreground">
-          Gerencie contas da plataforma, promova turistas a guias e remova usuários sem vínculos
+          Promova turistas a guias e remova contas sem passeios ou reservas vinculados.
         </p>
       </div>
 
       {isLoading ? (
         <div className="space-y-3 animate-pulse">
           {Array.from({ length: 5 }, (_, i) => (
-            <div key={i} className="h-12 rounded-xl bg-muted" />
+            <div key={i} className="h-14 rounded-xl bg-muted" />
           ))}
         </div>
       ) : users.length === 0 ? (
-        <p className="text-center text-muted-foreground py-16">
-          Nenhum usuário encontrado.
-        </p>
+        <div className="rounded-xl border border-border bg-card px-6 py-16 text-center">
+          <p className="text-base font-medium text-foreground">Nenhum usuário encontrado.</p>
+        </div>
       ) : (
         <>
-          <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
+          <div className="rounded-xl border border-border bg-card shadow-sm overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Nome</TableHead>
                   <TableHead>E-mail</TableHead>
-                  <TableHead>Role</TableHead>
+                  <TableHead>Papel</TableHead>
                   <TableHead>Criado em</TableHead>
                   <TableHead className="text-right">Ações</TableHead>
                 </TableRow>
@@ -104,36 +106,34 @@ export default function AdminUsers() {
                   const isSelf = currentUser?.id === u.id;
                   return (
                     <TableRow key={u.id}>
-                      <TableCell className="font-medium">{u.name}</TableCell>
+                      <TableCell className="font-medium text-foreground">{u.name}</TableCell>
                       <TableCell className="text-muted-foreground text-xs">
                         {u.email || '—'}
                       </TableCell>
                       <TableCell>
-                        <Badge
-                          variant={u.role === 'ADMIN' ? 'default' : 'secondary'}
-                        >
-                          {u.role}
+                        <Badge variant={u.role === 'ADMIN' ? 'default' : 'secondary'}>
+                          {ROLE_LABELS[u.role] ?? u.role}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-muted-foreground text-xs">
+                      <TableCell className="text-muted-foreground text-xs tabular-nums whitespace-nowrap">
                         {u.createdAt
                           ? new Date(u.createdAt).toLocaleDateString('pt-BR')
                           : '—'}
                       </TableCell>
-                      <TableCell className="text-right space-x-2">
+                      <TableCell className="text-right space-x-2 whitespace-nowrap">
                         {u.role === 'TOURIST' && (
                           <Button
-                            size="xs"
+                            size="sm"
                             variant="outline"
                             disabled={promoteMutation.isPending}
                             onClick={() => promoteMutation.mutate(u.id)}
                           >
-                            Promover a Guia
+                            Promover a guia
                           </Button>
                         )}
                         {!isSelf && u.role !== 'ADMIN' && (
                           <Button
-                            size="xs"
+                            size="sm"
                             variant="destructive"
                             disabled={deleteMutation.isPending}
                             onClick={() => deleteMutation.mutate(u.id)}
@@ -150,22 +150,24 @@ export default function AdminUsers() {
           </div>
 
           {totalPages > 1 && (
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <div className="flex items-center justify-between text-sm text-muted-foreground tabular-nums">
               <span>
                 Página {page + 1} de {totalPages}
               </span>
               <div className="flex gap-2">
                 <Button
-                  size="xs"
+                  size="sm"
                   variant="outline"
+                  className="h-9 px-3 bg-card"
                   disabled={page === 0}
                   onClick={() => setPage((p) => Math.max(0, p - 1))}
                 >
                   Anterior
                 </Button>
                 <Button
-                  size="xs"
+                  size="sm"
                   variant="outline"
+                  className="h-9 px-3 bg-card"
                   disabled={Boolean(data?.last)}
                   onClick={() => setPage((p) => p + 1)}
                 >

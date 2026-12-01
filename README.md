@@ -7,7 +7,7 @@
 [![TanStack Query](https://img.shields.io/badge/TanStack_Query-v5-ff4154?logo=react-query&logoColor=white)](https://tanstack.com/query)
 [![Leaflet](https://img.shields.io/badge/Leaflet-v1.9-green?logo=leaflet&logoColor=white)](https://leafletjs.com/)
 
-Interface web moderna, responsiva e acessível da plataforma **Titureco**, desenvolvida para conectar turistas a guias locais por meio de busca geoespacial via **PostGIS**, agendamento de passeios por data/horário, gestão operacional de participantes e avaliações com elegibilidade verificada.
+Interface web da plataforma **Titureco** para busca de passeios com guias locais por palavra-chave ou raio geoespacial (**PostGIS**), agendamento por data e horário, gestão operacional de participantes e avaliações liberadas após reserva concluída.
 
 ![Titureco Hero Banner](docs/screenshots/hero-banner.png)
 
@@ -18,15 +18,15 @@ Interface web moderna, responsiva e acessível da plataforma **Titureco**, desen
 1. [Visão Geral da Arquitetura](#1-visão-geral-da-arquitetura)
 2. [Fluxos Principais & Telas](#2-fluxos-principais--telas)
    - [Fluxo 1: Descoberta & Filtros de Busca (Turista)](#fluxo-1-descoberta--filtros-de-busca-turista)
-   - [Fluxo 2: Exploração Geoespacial "Perto de Mim"](#fluxo-2-exploração-geoespacial-perto-de-mim)
-   - [Fluxo 3: Dashboard Operacional do Guia](#fluxo-3-dashboard-operacional-do-guia)
+   - [Fluxo 2: Exploração Geoespacial "Mapa por Raio"](#fluxo-2-exploração-geoespacial-mapa-por-raio)
+   - [Fluxo 3: Painel Operacional do Guia](#fluxo-3-painel-operacional-do-guia)
    - [Fluxo 4: Gestão de Reservas & Avaliações](#fluxo-4-gestão-de-reservas--avaliações)
-   - [Fluxo 5: Painel Administrativo de Usuários](#fluxo-5-painel-administrativo-de-usuários)
+   - [Fluxo 5: Administração de Usuários](#fluxo-5-administração-de-usuários)
 3. [Destaques de Engenharia](#3-destaques-de-engenharia)
    - [TanStack Query v5 vs. useEffect Manual](#-tanstack-query-v5-vs-useeffect-manual)
    - [Interceptor Axios com Fila Concorrente de Refresh Token](#-interceptor-axios-com-fila-concorrente-de-refresh-token)
    - [Code-Splitting e Otimização do Bundle](#-code-splitting-e-otimização-do-bundle)
-   - [Acessibilidade (A11y) e Semântica](#-acessibilidade-a11y-e-semântica)
+   - [Sistema Visual, Acessibilidade (A11y) e Semântica](#-sistema-visual-acessibilidade-a11y-e-semântica)
 4. [Estrutura do Projeto](#4-estrutura-do-projeto)
 5. [Como Executar Localmente](#5-como-executar-localmente)
 6. [Credenciais de Teste](#6-credenciais-de-teste)
@@ -35,7 +35,7 @@ Interface web moderna, responsiva e acessível da plataforma **Titureco**, desen
 
 ## 1. Visão Geral da Arquitetura
 
-O frontend foi projetado como uma **Single Page Application (SPA)** desacoplada, utilizando divisão de código por rota (`React.lazy`), gerenciamento de cache de servidor via **TanStack Query**, componentes semânticos estilizados com **Tailwind CSS v4** e mapas interativos via **React Leaflet v5**.
+O frontend é uma **Single Page Application (SPA)** desacoplada com divisão de código por rota (`React.lazy`), cache de servidor gerenciado pelo **TanStack Query**, interface construída com **Base UI / Shadcn + Tailwind CSS v4** (paleta `linen-harbour` em OKLCH nos modos claro e escuro, tipografia **Newsreader** + **Geist Variable**) e mapas interativos via **React Leaflet v5**.
 
 ### Diagrama de Camadas da Aplicação
 
@@ -95,60 +95,60 @@ flowchart TD
 
 ### Fluxo 1: Descoberta & Filtros de Busca (Turista)
 
-A tela inicial oferece uma experiência fluida de exploração com **busca em tempo real com debounce** (350 ms), ordenação persistida na URL (`?q=&sort=`) para compartilhamento de links e paginação infinita (`useInfiniteQuery`).
+A tela inicial combina **busca com debounce** (`350 ms`), ordenação persistida na URL (`?q=&sort=`) e paginação incremental (`useInfiniteQuery`).
 
 ![Explorar e Buscar Atrações](docs/screenshots/feed-search.png)
 
-- **Filtros Dinâmicos:** ordenação por nome, menor preço, maior preço ou melhor avaliação média.
-- **Feedback Visual:** skeletons pulsantes durante o carregamento de novos itens.
+- **Composição do catálogo:** card editorial em destaque para o primeiro passeio quando não há filtro ativo, seguido da grade responsiva de 3 colunas.
+- **Filtros e resiliência:** ordenação por nome, menor preço, maior preço ou melhor avaliação; skeletons de carregamento e estado explícito de erro de conexão com botão de nova tentativa.
 - **Acessibilidade:** cards envoltos por `<Link>` semânticos, permitindo navegação por teclado e abertura em novas abas.
 
 ---
 
-### Fluxo 2: Exploração Geoespacial "Perto de Mim"
+### Fluxo 2: Exploração Geoespacial "Mapa por Raio"
 
-Utiliza a API de Geolocalização do navegador e integra com os endpoints espaciais **PostGIS** da API (`/api/v1/attractions/nearby`), calculando distâncias precisas com `ST_DWithin`.
+Usa a API de Geolocalização do navegador e consulta os endpoints espaciais **PostGIS** da API (`/api/v1/attractions/nearby`), filtrando distância com `ST_DWithin`.
 
 ![Mapa Perto de Mim com Raio e Marcadores](docs/screenshots/nearby-map.png)
 
-- **Controle de Alcance:** slider interativo de raio em quilômetros com debounce para evitar requisições excessivas.
-- **Geometria no Mapa:** exibe círculo de alcance translúcido e marcador de pulso `"Você está aqui"`.
+- **Controle de alcance:** slider de raio em quilômetros (`1` a `100 km`) com debounce (`300 ms`) para reduzir requisições durante o arraste.
+- **Geometria no mapa:** círculo de alcance e marcador `"Você está aqui"` alinhados à paleta azul-porto (`#2c5877`), com popups adaptados aos modos claro e escuro.
 - **Clustering:** agrupamento automático de marcadores próximos via `leaflet.markercluster`.
-- **Sidebar Sincronizada:** ao clicar em um card lateral, o mapa centraliza suavemente na atração selecionada (`useMap().flyTo`).
+- **Sidebar sincronizada:** ao selecionar um cartão lateral, o mapa centraliza no passeio escolhido (`useMap().flyTo`).
 
 ---
 
-### Fluxo 3: Dashboard Operacional do Guia
+### Fluxo 3: Painel Operacional do Guia
 
-Painel dedicado para guias acompanharem métricas de desempenho, volume de reservas e gerenciarem suas atrações cadastradas.
+Painel para guias acompanharem indicadores de reservas e gerenciarem seus passeios cadastrados.
 
 ![Dashboard do Guia com Métricas e Gestão](docs/screenshots/guide-dashboard.png)
 
-- **Indicadores Operacionais (KPIs):** total de atrações, volume acumulado de reservas, total de confirmações/conclusões e nota média.
-- **Gráfico de Status de Reservas:** barra percentual segmentada por status (`CONFIRMED`, `COMPLETED`, `PENDING`, `CANCELLED`).
-- **Ações Rápidas:** acesso direto à listagem de participantes, edição de dados via modal e exclusão com confirmação.
+- **Indicadores operacionais (KPIs):** faixa única com total de passeios cadastrados, total de reservas, confirmadas/concluídas e nota média geral em algarismos tabulares (`tabular-nums`).
+- **Distribuição por status:** barra percentual segmentada por status (`CONFIRMED`, `COMPLETED`, `PENDING`, `CANCELLED`).
+- **Ações por passeio:** barra dedicada abaixo de cada card para acessar participantes, editar dados via modal ou excluir o passeio.
 
 ---
 
 ### Fluxo 4: Gestão de Reservas & Avaliações
 
-Interface organizada para turistas acompanharem passeios contratados, cancelarem agendamentos futuros e avaliarem experiências já concluídas.
+Tela para turistas acompanharem passeios agendados, cancelarem reservas futuras e avaliarem passeios concluídos.
 
 ![Minhas Reservas do Turista](docs/screenshots/tourist-reservations.png)
 
-- **Filtros por Estado:** botões para visualização rápida de reservas pendentes, confirmadas ou concluídas.
-- **Regra de Negócio na UI:** o formulário de avaliação só é liberado para atrações em que o turista possui uma reserva `COMPLETED` (conforme exigido pela API).
-- **CRUD de Reviews:** o turista pode avaliar de 1 a 5 estrelas, editar um comentário existente ou remover sua avaliação a qualquer momento.
+- **Filtros por status:** botões para filtragem rápida entre `PENDING`, `CONFIRMED`, `COMPLETED` e `CANCELLED` usando mapa único de rótulos e estilos (`STATUS_LABELS` / `STATUS_BADGE_CLASSES`).
+- **Regra de elegibilidade na UI:** o formulário de avaliação só é liberado quando o turista possui uma reserva `COMPLETED` no passeio, espelhando a validação da API.
+- **CRUD de avaliações:** nota de 1 a 5 estrelas (com alvos de toque de `44px`), comentário opcional, edição e exclusão da própria avaliação.
 
 ---
 
-### Fluxo 5: Painel Administrativo de Usuários
+### Fluxo 5: Administração de Usuários
 
-Acesso restrito para administradores (`/admin/users`), possibilitando o gerenciamento do ecossistema de usuários.
+Rota restrita a administradores (`/admin/users`) para gestão de contas cadastradas.
 
-- **Listagem Paginada:** sincronizada com o `PageDTO` da API com controle de página anterior/próxima.
-- **Promoção de Usuário:** transforma turistas em guias em um único clique via `PATCH /api/v1/users/{id}/promote-guide`.
-- **Exclusão Segura:** intercepta conflitos de integridade relacional (`409 Conflict`) quando o usuário possui atrações ou reservas atreladas.
+- **Listagem paginada:** sincronizada com o `PageDTO` da API com controles de página anterior e próxima.
+- **Promoção para guia:** promove turistas via `PATCH /api/v1/users/{id}/promote-guide`.
+- **Exclusão segura:** exibe a mensagem de conflito (`409 Conflict`) quando a conta possui passeios ou reservas vinculados.
 
 ---
 
@@ -156,14 +156,14 @@ Acesso restrito para administradores (`/admin/users`), possibilitando o gerencia
 
 ### ⚡ TanStack Query v5 vs. useEffect Manual
 
-Anteriormente, 6 páginas diferentes mantinham estados manuais de `useEffect`, `useState`, `loading` e `error`, gerando múltiplos re-renders e problemas de cache. A migração para **TanStack Query**:
+Anteriormente, 6 páginas mantinham estados manuais de `useEffect`, `useState`, `loading` e `error`, gerando múltiplos re-renders e inconsistências de cache. A migração para **TanStack Query**:
 - Centralizou o cache de requisições com `staleTime: 30s`.
-- Implementou invalidação cirúrgica de cache após mutações (`queryClient.invalidateQueries`).
-- Reduziu mais de 200 linhas de boilerplate de data fetching imperativo.
+- Aplicou invalidação cirúrgica de cache após mutações (`queryClient.invalidateQueries`).
+- Eliminou mais de 200 linhas de código repetitivo de data fetching imperativo.
 
 ### 🛡️ Interceptor Axios com Fila Concorrente de Refresh Token
 
-O access token possui TTL curto (15 minutos). Quando o token expira, múltiplas requisições paralelas podem falhar simultaneamente com `401 Unauthorized`. 
+O access token possui TTL curto (15 minutos). Quando o token expira, múltiplas requisições paralelas podem falhar simultaneamente com `401 Unauthorized`.
 
 Para evitar múltiplas chamadas concorrentes ao endpoint de refresh, o interceptor implementa um padrão de **Promise Singleton**:
 
@@ -190,29 +190,30 @@ sequenceDiagram
     API-->>UI: Respostas 200 OK com dados atualizados
 ```
 
-Se o `refreshToken` estiver expirado ou revogado no banco (`refresh_tokens`), o interceptor dispara um evento customizado `window.dispatchEvent(new Event('auth:logout'))`, limpando a sessão e o cache do `QueryClient` (`queryClient.clear()`) no `AuthContext` e redirecionando para a tela de login.
+Se o `refreshToken` estiver expirado ou revogado no banco (`refresh_tokens`), o interceptor dispara `window.dispatchEvent(new Event('auth:logout'))`, limpando a sessão e o cache do `QueryClient` (`queryClient.clear()`) no `AuthContext` e redirecionando para a tela de login.
 
 ---
 
 ### 📦 Code-Splitting e Otimização do Bundle
 
-O mapa do Leaflet e seus assets representam mais de 190 KB de código minificado. Com `React.lazy` e `Suspense`, as rotas pesadas só são baixadas quando o usuário realmente navega até elas:
+O mapa do Leaflet e seus assets representam mais de 190 KB de código minificado. Com `React.lazy` e `Suspense`, as rotas pesadas só são baixadas quando o usuário navega até elas:
 
 ```
-dist/assets/index-CE9gDnhy.js              310.31 kB │ gzip: 96.60 kB  (Bundle inicial da SPA)
-dist/assets/leaflet-BPANFw29.js            193.69 kB │ gzip: 58.51 kB  (Carregado apenas em /nearby e /guide/map)
-dist/assets/dialog-DvtjJ6nL.js              52.26 kB │ gzip: 17.65 kB  (Carregado sob demanda em modais)
+dist/assets/index-0rrZLRrV.js              311.45 kB │ gzip: 96.94 kB  (Bundle inicial da SPA)
+dist/assets/leaflet-wmXNGrBE.js            193.69 kB │ gzip: 58.51 kB  (Carregado apenas em /nearby, /attractions/:id e /guide/map)
+dist/assets/dialog-BSh7cf-Q.js              52.26 kB │ gzip: 17.64 kB  (Carregado sob demanda em modais)
 ```
 
-O bundle principal caiu de **604 KB em arquivo único** para **310 KB**.
+O bundle principal caiu de **604 KB em arquivo único** para **311 KB**.
 
 ---
 
-### ♿ Acessibilidade (A11y) e Semântica
+### 🎨 Sistema Visual, Acessibilidade (A11y) e Semântica
 
-- **Navegação Semântica:** eliminação de divs clicáveis; uso estrito de `<Link>` do React Router para garantir foco por teclado, leitura de tela e suporte nativo ao menu de contexto (abrir em nova aba).
-- **Controles de Avaliação:** as estrelas de review possuem atributos `aria-label="N de 5 estrelas"` e `aria-pressed` para tecnologia assistiva.
-- **SEO & Internacionalização:** `index.html` com `lang="pt-BR"`, meta description, Open Graph tags e pré-renderização de tema no `<head>` para evitar flash de tema claro (*FOUC*).
+- **Paleta e tipografia:** tokens OKLCH da paleta `linen-harbour` em [`src/index.css`](src/index.css) para temas claro (`#f3f1ec` / `#2c5877`) e escuro (`.dark`), combinando **Newsreader** nos títulos e **Geist Variable** (`@fontsource-variable/geist`) na interface.
+- **Navegação por teclado:** skip-link (`Pular para o conteúdo`) apontando para `<main id="main-content">`, `aria-current="page"` na navbar e uso estrito de `<Link>` em cards e listagens.
+- **Controles e toque:** botões móveis, barra de filtros e seletor de estrelas (`aria-label="N de 5 estrelas"` + `aria-pressed`) dimensionados para toque confortável (`44px` nos controles principais).
+- **SEO e tema inicial:** `index.html` com `lang="pt-BR"`, `theme-color`, Open Graph tags e aplicação do tema salvo antes do primeiro paint para evitar flash claro (*FOUC*).
 
 ---
 
@@ -231,8 +232,8 @@ titureco-frontend/
 │   ├── assets/              # Estilos e ícones
 │   ├── components/
 │   │   ├── ui/              # Componentes base (Button, Card, Dialog, Table, Badge, etc.)
-│   │   ├── AttractionCard.tsx  # Card da atração com skeleton exportado
-│   │   ├── Navbar.tsx       # Barra de navegação com menu mobile e dark mode
+│   │   ├── AttractionCard.tsx  # Card do passeio (variantes padrão e featured + skeletons)
+│   │   ├── Navbar.tsx       # Barra de navegação com menu mobile, papéis em pt-BR e dark mode
 │   │   ├── ProtectedRoute.tsx # Guardião de rotas com preservação de rota de retorno
 │   │   └── ErrorBoundary.tsx # Captura de erros de runtime do React
 │   ├── contexts/
@@ -243,8 +244,8 @@ titureco-frontend/
 │   │   ├── hooks.ts         # usePageTitle, useDebouncedValue, useMyAttractions (?guideId=)
 │   │   ├── leaflet.ts       # Setup de ícones, MarkerClusterGroup e constantes OSM
 │   │   ├── theme.ts         # Hook useIsDark e sincronização de tema sem re-render
-│   │   ├── utils.ts         # cn, formatBRL, toLocalDateISO, attractionSchema e getErrorMessage
-│   │   └── utils.test.ts    # Testes unitários de utilitários e schemas (Vitest)
+│   │   ├── utils.ts         # cn, formatBRL, formatPlural, STATUS_LABELS, ROLE_LABELS, getAttractionImage, attractionSchema e getErrorMessage
+│   │   └── utils.test.ts    # Testes unitários de utilitários, labels e schemas (Vitest)
 │   ├── pages/
 │   │   ├── admin/
 │   │   │   └── AdminUsers.tsx      # Gestão de usuários (nome, e-mail, role), promoção e exclusão
