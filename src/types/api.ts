@@ -1,6 +1,23 @@
-// Enums matching Java Role and Status
+// Enums matching Java Role, Status, SlotStatus, PaymentStatus, ActorType
 export type Role = 'ADMIN' | 'TOURIST' | 'GUIDE';
-export type Status = 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED';
+export type Status =
+  | 'PENDING'
+  | 'PENDING_PAYMENT'
+  | 'CONFIRMED'
+  | 'CANCELLED'
+  | 'COMPLETED'
+  | 'EXPIRED';
+export type SlotStatus = 'OPEN' | 'CANCELLED';
+export type PaymentProviderType = 'MERCADO_PAGO' | 'MOCK';
+export type PaymentStatus =
+  | 'CREATED'
+  | 'PENDING'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'CANCELLED'
+  | 'REFUNDED'
+  | 'EXPIRED';
+export type ActorType = 'TOURIST' | 'GUIDE' | 'ADMIN' | 'SYSTEM' | 'WEBHOOK';
 
 // ──── Auth ────────────────────────────────────────────────────────────────────
 
@@ -46,7 +63,7 @@ export interface UpdateProfileRequest {
   password?: string;
 }
 
-// ──── Attractions ─────────────────────────────────────────────────────────────
+// ──── Attractions & Slots ─────────────────────────────────────────────────────
 
 export interface AttractionRequest {
   title: string;
@@ -71,6 +88,37 @@ export interface AttractionResponse {
   reviewCount: number;
 }
 
+export interface AttractionSlotRequest {
+  startAt: string; // ISO-8601 LocalDateTime
+  endAt: string;
+  capacity: number;
+  priceOverride?: number | null;
+}
+
+export interface BatchSlotRequest {
+  startDate: string; // YYYY-MM-DD
+  endDate: string; // YYYY-MM-DD
+  daysOfWeek: string[]; // MONDAY..SUNDAY
+  startTime: string; // HH:mm
+  durationMinutes: number;
+  capacity: number;
+  priceOverride?: number | null;
+}
+
+export interface AttractionSlotResponse {
+  id: string;
+  attractionId: string;
+  startAt: string;
+  endAt: string;
+  capacity: number;
+  bookedSpots: number;
+  availableSpots: number;
+  priceOverride: number | null;
+  effectivePrice: number;
+  status: SlotStatus;
+  createdAt: string;
+}
+
 // ──── Reviews ─────────────────────────────────────────────────────────────────
 
 export interface ReviewRequest {
@@ -89,11 +137,13 @@ export interface ReviewResponse {
   createdAt: string;
 }
 
-// ──── Reservations ────────────────────────────────────────────────────────────
+// ──── Reservations, Payments & Events ─────────────────────────────────────────
 
 export interface ReservationRequest {
-  attractionId: string;
-  reservedFor: string; // ISO-8601 LocalDateTime
+  attractionId?: string;
+  reservedFor?: string; // ISO-8601 LocalDateTime (legacy)
+  slotId?: string;
+  quantity?: number;
 }
 
 export interface ReservationResponse {
@@ -102,9 +152,58 @@ export interface ReservationResponse {
   touristName: string;
   attractionId: string;
   attractionTitle: string;
+  slotId?: string | null;
+  quantity?: number;
+  unitPrice?: number | null;
+  totalAmount?: number | null;
   status: Status;
   reservedFor: string;
+  expiresAt?: string | null;
+  cancelledAt?: string | null;
   createdAt: string;
+}
+
+export interface PaymentResponse {
+  id: string;
+  reservationId: string;
+  provider: PaymentProviderType;
+  providerPreferenceId?: string | null;
+  providerPaymentId?: string | null;
+  status: PaymentStatus;
+  amount: number;
+  currency: string;
+  checkoutUrl?: string | null;
+  refundId?: string | null;
+  paidAt?: string | null;
+  refundedAt?: string | null;
+  createdAt: string;
+}
+
+export interface ReservationEventResponse {
+  id: string;
+  reservationId: string;
+  eventType: string;
+  fromStatus?: Status | null;
+  toStatus?: Status | null;
+  actorType: ActorType;
+  actorId?: string | null;
+  reason?: string | null;
+  metadata?: string | null;
+  createdAt: string;
+}
+
+export interface GuideSummaryResponse {
+  confirmedRevenue: number;
+  pendingRevenue: number;
+  refundedAmount: number;
+  totalSlots: number;
+  upcomingOpenSlots: number;
+  averageOccupancyRate: number;
+  totalReservations: number;
+  confirmedReservations: number;
+  pendingPaymentReservations: number;
+  cancelledReservations: number;
+  expiredReservations: number;
 }
 
 // ──── Page DTO ───────────────────────────────────────────────────────────────

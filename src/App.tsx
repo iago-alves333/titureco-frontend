@@ -14,9 +14,11 @@ const Feed = lazy(() => import('@/pages/tourist/Feed'));
 const NearbyMap = lazy(() => import('@/pages/tourist/NearbyMap'));
 const AttractionDetail = lazy(() => import('@/pages/tourist/AttractionDetail'));
 const MyReservations = lazy(() => import('@/pages/tourist/MyReservations'));
+const PaymentReturn = lazy(() => import('@/pages/tourist/PaymentReturn'));
 const Profile = lazy(() => import('@/pages/Profile'));
 const GuideDashboard = lazy(() => import('@/pages/guide/Dashboard'));
 const GuideParticipants = lazy(() => import('@/pages/guide/Participants'));
+const GuideSlots = lazy(() => import('@/pages/guide/Slots'));
 const GuideMapRegister = lazy(() => import('@/pages/guide/MapRegister'));
 const AdminUsers = lazy(() => import('@/pages/admin/AdminUsers'));
 const NotFound = lazy(() => import('@/pages/NotFound'));
@@ -77,6 +79,14 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/reservations/:id/payment-return"
+              element={
+                <ProtectedRoute allowedRoles={['TOURIST', 'ADMIN']}>
+                  <Layout><PaymentReturn /></Layout>
+                </ProtectedRoute>
+              }
+            />
 
             {/* Authenticated Profile (any role) */}
             <Route
@@ -110,6 +120,14 @@ export default function App() {
               element={
                 <ProtectedRoute allowedRoles={['GUIDE', 'ADMIN']}>
                   <Layout><GuideParticipants /></Layout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/guide/attractions/:id/slots"
+              element={
+                <ProtectedRoute allowedRoles={['GUIDE', 'ADMIN']}>
+                  <Layout><GuideSlots /></Layout>
                 </ProtectedRoute>
               }
             />

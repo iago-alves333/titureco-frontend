@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import type { FormEvent, ChangeEvent } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { MapContainer, TileLayer, Marker } from 'react-leaflet';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Calendar, Star, Users } from 'lucide-react';
+import { ArrowLeft, Calendar, CreditCard, Star, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '@/services/api';
 import type {
   AttractionResponse,
+  AttractionSlotResponse,
+  PaymentResponse,
   ReviewResponse,
   ReservationResponse,
   SpringPage,
@@ -20,14 +22,25 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
 import { TILE_ATTRIBUTION, TILE_URL } from '@/lib/leaflet';
-import { cn, formatBRL, formatPlural, getAttractionImage, getErrorMessage, toLocalDateISO } from '@/lib/utils';
+import {
+  cn,
+  createIdempotencyKey,
+  formatBRL,
+  formatPlural,
+  getAttractionImage,
+  getErrorMessage,
+  toLocalDateISO,
+} from '@/lib/utils';
 import { usePageTitle } from '@/lib/hooks';
 
 export default function AttractionDetail() {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
+  const [selectedSlotId, setSelectedSlotId] = useState<string>('');
+  const [quantity, setQuantity] = useState<number>(1);
   const [reserveDate, setReserveDate] = useState('');
   const [reserveHour, setReserveHour] = useState('09:00');
 
@@ -41,6 +54,15 @@ export default function AttractionDetail() {
     queryFn: async () => {
       const { data } = await api.get<AttractionResponse>(`/api/v1/attractions/${id}`);
       return data;
+    },
+  });
+
+  const { data: slots = [] } = useQuery({
+    queryKey: ['slots', id],
+    enabled: Boolean(id),
+    queryFn: async () => {
+      const { data } = await api.get<AttractionSlotResponse[]>(`/api/v1/attractions/${id}/slots`);
+      return (data ?? []).filter((s) => s.status === 'OPEN');
     },
   });
 
@@ -74,25 +96,63 @@ export default function AttractionDetail() {
   const hasCompletedReservation = myReservations.some(
     (r) => r.attractionId === id && r.status === 'COMPLETED',
   );
+  const selectedSlot = slots.find((s) => s.id === selectedSlotId) ?? null;
 
   const reserveMutation = useMutation({
     mutationFn: async () => {
-      if (!id || !reserveDate) return;
-      const body: ReservationRequest = {
-        attractionId: id,
-        reservedFor: `${reserveDate}T${reserveHour}:00`,
-      };
-      await api.post('/api/v1/reservations', body);
+      if (!id) return null;
+      const body: ReservationRequest = selectedSlot
+        ? { attractionId: id, slotId: selectedSlot.id, quantity }
+        : { attractionId: id, reservedFor: `${reserveDate}T${reserveHour}:00` };
+
+      const { data: reservation } = await api.post<ReservationResponse>(
+        '/api/v1/reservations',
+        body,
+        { headers: { 'Idempotency-Key': createIdempotencyKey() } },
+      );
+
+      if (reservation.status === 'PENDING_PAYMENT') {
+        const { data: payment } = await api.post<PaymentResponse>(
+          `/api/v1/reservations/${reservation.id}/checkout`,
+          {},
+          { headers: { 'Idempotency-Key': createIdempotencyKey() } },
+        );
+        return { reservation, payment };
+      }
+      return { reservation, payment: null };
     },
-    onSuccess: () => {
-      toast.success('Reserva criada.');
+    onSuccess: (result) => {
+      if (!result) return;
+      queryClient.invalidateQueries({ queryKey: ['reservations', 'mine', user?.id] });
+      queryClient.invalidateQueries({ queryKey: ['slots', id] });
+      queryClient.invalidateQueries({ queryKey: ['attraction', id] });
+
+      if (result.payment?.checkoutUrl) {
+        const url = result.payment.checkoutUrl;
+        toast.success('Vagas reservadas por 15 minutos. Redirecionando para pagamento…');
+        if (url.startsWith(window.location.origin)) {
+          navigate(url.slice(window.location.origin.length));
+        } else if (url.startsWith('/')) {
+          navigate(url);
+        } else {
+          window.location.assign(url);
+        }
+        return;
+      }
+
+      toast.success(
+        result.reservation.status === 'CONFIRMED'
+          ? 'Reserva confirmada!'
+          : 'Reserva criada.',
+      );
+      setSelectedSlotId('');
+      setQuantity(1);
       setReserveDate('');
       setReserveHour('09:00');
-      queryClient.invalidateQueries({ queryKey: ['reservations', 'mine', user?.id] });
-      queryClient.invalidateQueries({ queryKey: ['attraction', id] });
+      navigate('/reservations');
     },
     onError: (err) => {
-      toast.error(getErrorMessage(err, 'Não foi possível concluir a reserva. Verifique a data e tente novamente.'));
+      toast.error(getErrorMessage(err, 'Não foi possível concluir a reserva. Verifique a disponibilidade e tente novamente.'));
     },
   });
 
@@ -136,6 +196,14 @@ export default function AttractionDetail() {
 
   function handleReserve(e: FormEvent) {
     e.preventDefault();
+    if (slots.length > 0) {
+      if (!selectedSlot) {
+        toast.error('Selecione um horário disponível.');
+        return;
+      }
+      reserveMutation.mutate();
+      return;
+    }
     if (!reserveDate) return;
     const selected = new Date(`${reserveDate}T${reserveHour}:00`);
     if (Number.isNaN(selected.getTime()) || selected <= new Date()) {
@@ -281,54 +349,173 @@ export default function AttractionDetail() {
                 <h2 className="font-heading text-xl font-normal text-foreground">
                   Reservar passeio
                 </h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="reserveDate">Data</Label>
-                    <Input
-                      id="reserveDate"
-                      type="date"
-                      min={tomorrowIso}
-                      value={reserveDate}
-                      className="h-11 bg-background"
-                      onClick={(e) => {
-                        try {
-                          (e.target as HTMLInputElement).showPicker();
-                        } catch {
-                          // ignore on browsers without showPicker
-                        }
-                      }}
-                      onChange={(e: ChangeEvent<HTMLInputElement>) => setReserveDate(e.target.value)}
-                      required
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="reserveHour">Horário</Label>
-                    <select
-                      id="reserveHour"
-                      value={reserveHour}
-                      onChange={(e) => setReserveHour(e.target.value)}
-                      className="flex h-11 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                      required
+
+                {slots.length > 0 ? (
+                  <>
+                    <div className="space-y-2">
+                      <Label>Escolha um horário</Label>
+                      <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                        {slots.map((slot) => {
+                          const soldOut = slot.availableSpots <= 0;
+                          const isSelected = selectedSlotId === slot.id;
+                          return (
+                            <button
+                              key={slot.id}
+                              type="button"
+                              disabled={soldOut}
+                              onClick={() => {
+                                setSelectedSlotId(slot.id);
+                                setQuantity((q) => Math.min(q, Math.max(1, slot.availableSpots)));
+                              }}
+                              className={cn(
+                                'w-full rounded-lg border px-3.5 py-2.5 text-left transition-colors flex items-center justify-between gap-2',
+                                soldOut
+                                  ? 'border-border/60 bg-muted/50 text-muted-foreground cursor-not-allowed opacity-60'
+                                  : isSelected
+                                    ? 'border-primary bg-primary/5 ring-2 ring-primary/20 cursor-pointer'
+                                    : 'border-border bg-background hover:border-primary/50 cursor-pointer',
+                              )}
+                            >
+                              <div className="space-y-0.5">
+                                <p className="text-sm font-medium text-foreground tabular-nums">
+                                  {new Date(slot.startAt).toLocaleString('pt-BR', {
+                                    dateStyle: 'short',
+                                    timeStyle: 'short',
+                                  })}
+                                  {' – '}
+                                  {new Date(slot.endAt).toLocaleTimeString('pt-BR', {
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })}
+                                </p>
+                                <p className="text-xs text-muted-foreground tabular-nums">
+                                  {soldOut
+                                    ? 'Esgotado'
+                                    : formatPlural(slot.availableSpots, 'vaga disponível', 'vagas disponíveis')}
+                                </p>
+                              </div>
+                              <span className="text-sm font-semibold text-foreground tabular-nums">
+                                {Number(slot.effectivePrice) === 0
+                                  ? 'Gratuito'
+                                  : formatBRL(slot.effectivePrice)}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {selectedSlot && (
+                      <div className="space-y-3 rounded-lg border border-border bg-background p-3.5">
+                        <div className="flex items-center justify-between gap-3">
+                          <Label htmlFor="slot-qty" className="text-sm">
+                            Quantidade de vagas
+                          </Label>
+                          <Input
+                            id="slot-qty"
+                            type="number"
+                            min={1}
+                            max={Math.min(selectedSlot.availableSpots, 20)}
+                            value={quantity}
+                            onChange={(e) =>
+                              setQuantity(
+                                Math.max(
+                                  1,
+                                  Math.min(
+                                    Number(e.target.value) || 1,
+                                    Math.min(selectedSlot.availableSpots, 20),
+                                  ),
+                                ),
+                              )
+                            }
+                            className="h-9 w-20 text-center tabular-nums"
+                          />
+                        </div>
+                        <div className="flex items-baseline justify-between border-t border-border/70 pt-2.5 text-sm">
+                          <span className="text-muted-foreground">Subtotal</span>
+                          <span className="text-base font-semibold text-foreground tabular-nums">
+                            {Number(selectedSlot.effectivePrice) * quantity === 0
+                              ? 'Gratuito'
+                              : formatBRL(Number(selectedSlot.effectivePrice) * quantity)}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    <Button
+                      type="submit"
+                      className="h-11 w-full gap-2"
+                      disabled={!selectedSlot || reserveMutation.isPending}
                     >
-                      {Array.from({ length: 24 }, (_, i) => {
-                        const h = i.toString().padStart(2, '0');
-                        return (
-                          <option key={h} value={`${h}:00`}>
-                            {h}:00
-                          </option>
-                        );
-                      })}
-                    </select>
-                  </div>
-                </div>
-                <Button
-                  type="submit"
-                  className="h-11 w-full gap-2"
-                  disabled={reserveMutation.isPending}
-                >
-                  <Calendar className="size-4" aria-hidden="true" />
-                  {reserveMutation.isPending ? 'Reservando…' : 'Confirmar reserva'}
-                </Button>
+                      {selectedSlot && Number(selectedSlot.effectivePrice) > 0 ? (
+                        <CreditCard className="size-4" aria-hidden="true" />
+                      ) : (
+                        <Calendar className="size-4" aria-hidden="true" />
+                      )}
+                      {reserveMutation.isPending
+                        ? 'Processando…'
+                        : selectedSlot && Number(selectedSlot.effectivePrice) > 0
+                          ? 'Reservar e ir para pagamento'
+                          : 'Confirmar reserva'}
+                    </Button>
+                    {selectedSlot && Number(selectedSlot.effectivePrice) > 0 && (
+                      <p className="text-xs text-muted-foreground leading-relaxed">
+                        Suas vagas ficam reservadas por 15 minutos para conclusão do pagamento. Cancelamentos com 24h de antecedência têm reembolso automático.
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="reserveDate">Data</Label>
+                        <Input
+                          id="reserveDate"
+                          type="date"
+                          min={tomorrowIso}
+                          value={reserveDate}
+                          className="h-11 bg-background"
+                          onClick={(e) => {
+                            try {
+                              (e.target as HTMLInputElement).showPicker();
+                            } catch {
+                              // ignore on browsers without showPicker
+                            }
+                          }}
+                          onChange={(e: ChangeEvent<HTMLInputElement>) => setReserveDate(e.target.value)}
+                          required
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="reserveHour">Horário</Label>
+                        <select
+                          id="reserveHour"
+                          value={reserveHour}
+                          onChange={(e) => setReserveHour(e.target.value)}
+                          className="flex h-11 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                          required
+                        >
+                          {Array.from({ length: 24 }, (_, i) => {
+                            const h = i.toString().padStart(2, '0');
+                            return (
+                              <option key={h} value={`${h}:00`}>
+                                {h}:00
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </div>
+                    </div>
+                    <Button
+                      type="submit"
+                      className="h-11 w-full gap-2"
+                      disabled={reserveMutation.isPending}
+                    >
+                      <Calendar className="size-4" aria-hidden="true" />
+                      {reserveMutation.isPending ? 'Reservando…' : 'Confirmar reserva'}
+                    </Button>
+                  </>
+                )}
               </form>
             )}
 

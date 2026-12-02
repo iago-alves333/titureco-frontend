@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -17,13 +18,15 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { ArrowLeft } from 'lucide-react';
-import { cn, getErrorMessage, STATUS_BADGE_CLASSES, STATUS_LABELS } from '@/lib/utils';
+import ReservationHistoryDialog from '@/components/ReservationHistoryDialog';
+import { ArrowLeft, History } from 'lucide-react';
+import { cn, formatBRL, getErrorMessage, STATUS_BADGE_CLASSES, STATUS_LABELS } from '@/lib/utils';
 import { usePageTitle } from '@/lib/hooks';
 
 export default function Participants() {
   const { id } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
+  const [historyTarget, setHistoryTarget] = useState<ReservationResponse | null>(null);
 
   const { data: attraction } = useQuery({
     queryKey: ['attraction', id],
@@ -67,6 +70,7 @@ export default function Participants() {
       );
       queryClient.invalidateQueries({ queryKey: ['reservations', 'attraction', id] });
       queryClient.invalidateQueries({ queryKey: ['reservations', 'guide'] });
+      queryClient.invalidateQueries({ queryKey: ['guide', 'analytics'] });
     },
     onError: (err, { action }) => {
       toast.error(
@@ -80,23 +84,33 @@ export default function Participants() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-6 pb-16 space-y-6">
-      <Link
-        to="/guide/dashboard"
-        className={cn(
-          buttonVariants({ variant: 'ghost', size: 'default' }),
-          '-ml-2 h-10 px-2.5 text-muted-foreground hover:text-foreground',
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link
+          to="/guide/dashboard"
+          className={cn(
+            buttonVariants({ variant: 'ghost', size: 'default' }),
+            '-ml-2 h-10 px-2.5 text-muted-foreground hover:text-foreground',
+          )}
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          Voltar ao painel
+        </Link>
+        {id && (
+          <Link
+            to={`/guide/attractions/${id}/slots`}
+            className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-9')}
+          >
+            Gerenciar horários
+          </Link>
         )}
-      >
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        Voltar ao painel
-      </Link>
+      </div>
 
       <div className="border-b border-border/80 pb-6 space-y-1.5">
         <h1 className="font-heading text-3xl sm:text-4xl font-normal tracking-tight text-foreground">
           {attraction?.title || 'Participantes'}
         </h1>
         <p className="text-sm text-muted-foreground">
-          Confirme reservas pendentes e marque passeios concluídos para liberar avaliações.
+          Acompanhe reservas, valores, pagamentos e conclua passeios para liberar avaliações.
         </p>
       </div>
 
@@ -119,6 +133,7 @@ export default function Participants() {
               <TableRow>
                 <TableHead>Turista</TableHead>
                 <TableHead>Data reservada</TableHead>
+                <TableHead>Vagas / Valor</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
@@ -135,12 +150,24 @@ export default function Participants() {
                       timeStyle: 'short',
                     })}
                   </TableCell>
+                  <TableCell className="tabular-nums whitespace-nowrap">
+                    {r.quantity ?? 1}x · {r.totalAmount != null ? formatBRL(r.totalAmount) : '—'}
+                  </TableCell>
                   <TableCell>
                     <Badge variant="outline" className={STATUS_BADGE_CLASSES[r.status] || ''}>
                       {STATUS_LABELS[r.status] ?? r.status}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right space-x-2 whitespace-nowrap">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-1.5"
+                      onClick={() => setHistoryTarget(r)}
+                    >
+                      <History className="size-3.5" aria-hidden="true" />
+                      Histórico
+                    </Button>
                     {r.status === 'PENDING' && (
                       <Button
                         size="sm"
@@ -171,6 +198,11 @@ export default function Participants() {
           </Table>
         </div>
       )}
+
+      <ReservationHistoryDialog
+        reservation={historyTarget}
+        onClose={() => setHistoryTarget(null)}
+      />
     </div>
   );
 }
