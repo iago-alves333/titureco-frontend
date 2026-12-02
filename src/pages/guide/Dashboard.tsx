@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import api from '@/services/api';
 import type {
   AttractionResponse,
+  GuideSummaryResponse,
   ReservationResponse,
   SpringPage,
   Status,
@@ -24,14 +25,16 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import AttractionCard, { AttractionCardSkeleton } from '@/components/AttractionCard';
-import { attractionSchema, cn, getErrorMessage, type AttractionFormValues } from '@/lib/utils';
+import { attractionSchema, cn, formatBRL, getErrorMessage, type AttractionFormValues } from '@/lib/utils';
 import { useMyAttractions, usePageTitle } from '@/lib/hooks';
 
 const STATUS_META: { status: Status; label: string; barClass: string }[] = [
+  { status: 'PENDING_PAYMENT', label: 'Aguardando pgto', barClass: 'bg-orange-500' },
   { status: 'PENDING', label: 'Pendentes', barClass: 'bg-amber-500' },
   { status: 'CONFIRMED', label: 'Confirmadas', barClass: 'bg-emerald-500' },
   { status: 'COMPLETED', label: 'Concluídas', barClass: 'bg-blue-500' },
   { status: 'CANCELLED', label: 'Canceladas', barClass: 'bg-red-500' },
+  { status: 'EXPIRED', label: 'Expiradas', barClass: 'bg-zinc-400' },
 ];
 
 export default function GuideDashboard() {
@@ -54,6 +57,15 @@ export default function GuideDashboard() {
         { params: { size: 200 } },
       );
       return data.content ?? [];
+    },
+  });
+
+  const { data: analytics } = useQuery({
+    queryKey: ['guide', 'analytics', user?.id],
+    enabled: Boolean(user?.id),
+    queryFn: async () => {
+      const { data } = await api.get<GuideSummaryResponse>('/api/v1/guide/analytics/summary');
+      return data;
     },
   });
 
@@ -109,9 +121,6 @@ export default function GuideDashboard() {
 
   const totalAttractions = attractions.length;
   const totalReservations = reservations.length;
-  const activeOrDone = reservations.filter(
-    (r) => r.status === 'CONFIRMED' || r.status === 'COMPLETED',
-  ).length;
   const avgRating =
     totalAttractions > 0
       ? (
@@ -128,7 +137,7 @@ export default function GuideDashboard() {
             Painel do guia
           </h1>
           <p className="text-sm text-muted-foreground">
-            Resumo de reservas, notas médias e gestão dos seus passeios cadastrados.
+            Receita, ocupação de horários, reservas e gestão dos seus passeios cadastrados.
           </p>
         </div>
         <Link
@@ -139,33 +148,36 @@ export default function GuideDashboard() {
         </Link>
       </div>
 
-      {/* ── Operational KPI Strip ────────────────────────────── */}
+      {/* ── Financial & Occupancy KPI Strip ──────────────────── */}
       <section
-        aria-label="Indicadores operacionais"
+        aria-label="Indicadores financeiros e de ocupação"
         className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-border rounded-xl border border-border bg-card shadow-sm overflow-hidden"
       >
         <div className="p-5 space-y-1">
-          <p className="text-xs font-medium text-muted-foreground">Passeios cadastrados</p>
-          <p className="font-heading text-3xl font-normal text-foreground tabular-nums">
-            {totalAttractions}
+          <p className="text-xs font-medium text-muted-foreground">Receita confirmada</p>
+          <p className="font-heading text-2xl sm:text-3xl font-normal text-foreground tabular-nums">
+            {formatBRL(analytics?.confirmedRevenue ?? 0)}
           </p>
         </div>
         <div className="p-5 space-y-1">
-          <p className="text-xs font-medium text-muted-foreground">Total de reservas</p>
-          <p className="font-heading text-3xl font-normal text-foreground tabular-nums">
-            {totalReservations}
+          <p className="text-xs font-medium text-muted-foreground">Em pagamento (hold)</p>
+          <p className="font-heading text-2xl sm:text-3xl font-normal text-foreground tabular-nums">
+            {formatBRL(analytics?.pendingRevenue ?? 0)}
           </p>
         </div>
         <div className="p-5 space-y-1">
-          <p className="text-xs font-medium text-muted-foreground">Confirmadas e concluídas</p>
-          <p className="font-heading text-3xl font-normal text-foreground tabular-nums">
-            {activeOrDone}
+          <p className="text-xs font-medium text-muted-foreground">Reembolsos</p>
+          <p className="font-heading text-2xl sm:text-3xl font-normal text-foreground tabular-nums">
+            {formatBRL(analytics?.refundedAmount ?? 0)}
           </p>
         </div>
         <div className="p-5 space-y-1">
-          <p className="text-xs font-medium text-muted-foreground">Nota média geral</p>
-          <p className="font-heading text-3xl font-normal text-foreground tabular-nums">
-            ★ {avgRating}
+          <p className="text-xs font-medium text-muted-foreground">Ocupação média</p>
+          <p className="font-heading text-2xl sm:text-3xl font-normal text-foreground tabular-nums">
+            {(analytics?.averageOccupancyRate ?? 0).toFixed(1)}%
+          </p>
+          <p className="text-xs text-muted-foreground tabular-nums">
+            {analytics?.upcomingOpenSlots ?? 0} horário(s) abertos · ★ {avgRating}
           </p>
         </div>
       </section>
@@ -174,7 +186,7 @@ export default function GuideDashboard() {
         <Card className="border border-border bg-card shadow-sm">
           <CardHeader className="pb-3">
             <CardTitle className="font-heading text-xl font-normal">
-              Reservas por status
+              Reservas por status ({totalReservations})
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3.5">
@@ -197,7 +209,7 @@ export default function GuideDashboard() {
                 );
               })}
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs tabular-nums">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs tabular-nums">
               {STATUS_META.map(({ status, label, barClass }) => {
                 const count = reservations.filter((r) => r.status === status).length;
                 return (
@@ -215,7 +227,12 @@ export default function GuideDashboard() {
 
       {/* ── Attractions Grid ─────────────────────────────────── */}
       <section className="space-y-4">
-        <h2 className="font-heading text-2xl font-normal text-foreground">Meus passeios</h2>
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="font-heading text-2xl font-normal text-foreground">Meus passeios</h2>
+          <span className="text-sm text-muted-foreground tabular-nums">
+            {totalAttractions} cadastrado(s)
+          </span>
+        </div>
 
         {isLoading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -242,10 +259,16 @@ export default function GuideDashboard() {
             {attractions.map((a) => (
               <div key={a.id} className="flex flex-col gap-2">
                 <AttractionCard attraction={a} />
-                <div className="flex items-center gap-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <Link
+                    to={`/guide/attractions/${a.id}/slots`}
+                    className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'h-9 bg-card')}
+                  >
+                    Horários
+                  </Link>
                   <Link
                     to={`/guide/attractions/${a.id}/participants`}
-                    className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'h-9 flex-1 bg-card')}
+                    className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'h-9 bg-card')}
                   >
                     Participantes
                   </Link>

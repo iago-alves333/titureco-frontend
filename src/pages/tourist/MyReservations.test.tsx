@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 vi.mock('@/services/api', () => ({
   default: {
     get: vi.fn(),
+    post: vi.fn(),
     patch: vi.fn(),
   },
 }));
@@ -140,5 +141,99 @@ describe('MyReservations Page', () => {
       expect(mockApi.get).toHaveBeenCalledWith('/api/v1/reservations', { params: { size: 100 } });
       expect(toast.error).toHaveBeenCalledWith('Reserva não pode ser cancelada.');
     });
+  });
+
+  it('starts checkout with Idempotency-Key when Pagar agora is clicked on PENDING_PAYMENT hold', async () => {
+    const user = userEvent.setup();
+    const futureExpiry = new Date(Date.now() + 10 * 60_000).toISOString();
+    mockApi.get.mockResolvedValueOnce({
+      data: {
+        content: [
+          {
+            id: 'res-pay-1',
+            attractionId: 'attr-1',
+            attractionTitle: 'Ilha de Areia Vermelha',
+            reservedFor: '2026-12-20T09:00:00',
+            status: 'PENDING_PAYMENT',
+            quantity: 2,
+            totalAmount: 180,
+            expiresAt: futureExpiry,
+            touristId: 'tourist-1',
+            touristName: 'Maria',
+          },
+        ],
+      },
+    });
+    mockApi.post.mockResolvedValueOnce({
+      data: {
+        id: 'pay-1',
+        checkoutUrl: '/reservations/res-pay-1/payment-return?mock=true',
+      },
+    });
+
+    renderWithProviders(<MyReservations />);
+
+    const payBtn = await screen.findByRole('button', { name: /Pagar agora/i });
+    await user.click(payBtn);
+
+    await waitFor(() => {
+      expect(mockApi.post).toHaveBeenCalledWith(
+        '/api/v1/reservations/res-pay-1/checkout',
+        {},
+        expect.objectContaining({
+          headers: expect.objectContaining({ 'Idempotency-Key': expect.any(String) }),
+        }),
+      );
+    });
+  });
+
+  it('opens reservation history dialog and renders events and payments', async () => {
+    const user = userEvent.setup();
+    mockApi.get.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/reservations') {
+        return { data: { content: [mockReservations[1]] } };
+      }
+      if (url === '/api/v1/reservations/res-2/events') {
+        return {
+          data: [
+            {
+              id: 'ev-1',
+              reservationId: 'res-2',
+              eventType: 'PAYMENT_APPROVED',
+              fromStatus: 'PENDING_PAYMENT',
+              toStatus: 'CONFIRMED',
+              actorType: 'WEBHOOK',
+              reason: 'Pagamento aprovado via webhook',
+              createdAt: '2026-12-01T10:05:00',
+            },
+          ],
+        };
+      }
+      if (url === '/api/v1/reservations/res-2/payments') {
+        return {
+          data: [
+            {
+              id: 'pay-2',
+              reservationId: 'res-2',
+              provider: 'MERCADO_PAGO',
+              status: 'APPROVED',
+              amount: 150,
+              currency: 'BRL',
+              createdAt: '2026-12-01T10:01:00',
+            },
+          ],
+        };
+      }
+      return { data: [] };
+    });
+
+    renderWithProviders(<MyReservations />);
+
+    const historyBtn = await screen.findByRole('button', { name: /Histórico/i });
+    await user.click(historyBtn);
+
+    expect(await screen.findByText('Histórico da reserva')).toBeInTheDocument();
+    expect(await screen.findByText('Pagamento aprovado')).toBeInTheDocument();
+    expect(await screen.findByText('Aprovado')).toBeInTheDocument();
   });
 });

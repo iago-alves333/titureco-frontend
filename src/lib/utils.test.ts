@@ -1,5 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import { attractionSchema, formatBRL, formatPlural, getErrorMessage, ROLE_LABELS, STATUS_LABELS, toLocalDateISO } from './utils';
+import {
+  attractionSchema,
+  createIdempotencyKey,
+  formatBRL,
+  formatPlural,
+  formatRemainingHold,
+  getErrorMessage,
+  ROLE_LABELS,
+  STATUS_LABELS,
+  toLocalDateISO,
+} from './utils';
 
 describe('utils', () => {
   it('formatBRL formats currency correctly', () => {
@@ -14,6 +24,8 @@ describe('utils', () => {
     expect(formatPlural(4, 'vaga/dia', 'vagas/dia')).toBe('4 vagas/dia');
     expect(ROLE_LABELS.TOURIST).toBe('Turista');
     expect(STATUS_LABELS.COMPLETED).toBe('Concluída');
+    expect(STATUS_LABELS.PENDING_PAYMENT).toBe('Aguardando pagamento');
+    expect(STATUS_LABELS.EXPIRED).toBe('Expirada');
   });
 
   it('getErrorMessage extracts friendly messages', () => {
@@ -58,5 +70,17 @@ describe('utils', () => {
       longitude: -34.86,
     });
     expect(valid.success).toBe(true);
+  });
+
+  it('formatRemainingHold and createIdempotencyKey handle active/expired holds and unique keys', () => {
+    const now = new Date('2026-12-01T10:00:00Z').getTime();
+    expect(formatRemainingHold('2026-12-01T10:14:05Z', now)).toBe('14m 05s');
+    expect(formatRemainingHold('2026-12-01T09:59:00Z', now)).toBe('Expirado');
+    expect(formatRemainingHold(null, now)).toBeNull();
+
+    const k1 = createIdempotencyKey();
+    const k2 = createIdempotencyKey();
+    expect(k1).toBeTruthy();
+    expect(k1).not.toBe(k2);
   });
 });

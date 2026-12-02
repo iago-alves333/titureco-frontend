@@ -2,7 +2,7 @@ import { type ClassValue, clsx } from 'clsx'
 import { twMerge } from 'tailwind-merge'
 import { z } from 'zod'
 import attractionImages from '@/data/attraction-images.json'
-import type { Role, Status } from '@/types/api'
+import type { PaymentStatus, Role, Status } from '@/types/api'
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -20,16 +20,73 @@ export function formatPlural(count: number, singular: string, plural: string): s
 
 export const STATUS_LABELS: Record<Status, string> = {
   PENDING: 'Pendente',
+  PENDING_PAYMENT: 'Aguardando pagamento',
   CONFIRMED: 'Confirmada',
   COMPLETED: 'Concluída',
   CANCELLED: 'Cancelada',
+  EXPIRED: 'Expirada',
 }
 
 export const STATUS_BADGE_CLASSES: Record<Status, string> = {
   PENDING: 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30',
+  PENDING_PAYMENT: 'bg-orange-500/15 text-orange-800 dark:text-orange-300 border-orange-500/30',
   CONFIRMED: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30',
   COMPLETED: 'bg-sky-500/15 text-sky-800 dark:text-sky-300 border-sky-500/30',
   CANCELLED: 'bg-red-500/15 text-red-800 dark:text-red-300 border-red-500/30',
+  EXPIRED: 'bg-muted text-muted-foreground border-border',
+}
+
+export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
+  CREATED: 'Checkout iniciado',
+  PENDING: 'Em processamento',
+  APPROVED: 'Aprovado',
+  REJECTED: 'Recusado',
+  CANCELLED: 'Cancelado',
+  REFUNDED: 'Reembolsado',
+  EXPIRED: 'Expirado',
+}
+
+export const PAYMENT_STATUS_BADGE_CLASSES: Record<PaymentStatus, string> = {
+  CREATED: 'bg-muted text-muted-foreground border-border',
+  PENDING: 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30',
+  APPROVED: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30',
+  REJECTED: 'bg-red-500/15 text-red-800 dark:text-red-300 border-red-500/30',
+  CANCELLED: 'bg-red-500/15 text-red-800 dark:text-red-300 border-red-500/30',
+  REFUNDED: 'bg-sky-500/15 text-sky-800 dark:text-sky-300 border-sky-500/30',
+  EXPIRED: 'bg-muted text-muted-foreground border-border',
+}
+
+export const EVENT_TYPE_LABELS: Record<string, string> = {
+  HOLD_CREATED: 'Vagas reservadas (hold)',
+  RESERVATION_CONFIRMED_FREE: 'Reserva gratuita confirmada',
+  CHECKOUT_CREATED: 'Sessão de pagamento criada',
+  PAYMENT_APPROVED: 'Pagamento aprovado',
+  PAYMENT_REJECTED: 'Pagamento recusado',
+  HOLD_EXPIRED: 'Tempo de pagamento expirado',
+  CANCELLED_BY_TOURIST: 'Cancelada pelo turista',
+  CANCELLED_NO_REFUND: 'Cancelada fora da janela de reembolso',
+  CANCELLED_BY_GUIDE_SLOT: 'Horário cancelado pelo guia',
+  REFUND_EXECUTED: 'Reembolso processado',
+  LATE_PAYMENT_REFUNDED: 'Pagamento tardio reembolsado',
+  RESERVATION_CONFIRMED: 'Confirmada pelo guia',
+  RESERVATION_COMPLETED: 'Passeio concluído',
+}
+
+export function createIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`
+}
+
+export function formatRemainingHold(expiresAt?: string | null, nowMs: number = Date.now()): string | null {
+  if (!expiresAt) return null
+  const diffSec = Math.floor((new Date(expiresAt).getTime() - nowMs) / 1000)
+  if (Number.isNaN(diffSec)) return null
+  if (diffSec <= 0) return 'Expirado'
+  const mins = Math.floor(diffSec / 60)
+  const secs = diffSec % 60
+  return `${mins}m ${String(secs).padStart(2, '0')}s`
 }
 
 export const ROLE_LABELS: Record<Role, string> = {
