@@ -3,7 +3,7 @@ import type { FormEvent, ChangeEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { MapContainer, TileLayer, Marker } from 'react-leaflet';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Calendar, CreditCard, Star, Users } from 'lucide-react';
+import { ArrowLeft, Calendar, CreditCard, Minus, Plus, Star, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '@/services/api';
 import type {
@@ -356,7 +356,9 @@ export default function AttractionDetail() {
                       <Label>Escolha um horário</Label>
                       <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
                         {slots.map((slot) => {
-                          const soldOut = slot.availableSpots <= 0;
+                          const remainingSpots =
+                            slot.remainingSpots ?? Math.max(0, slot.capacity - slot.bookedSpots);
+                          const soldOut = remainingSpots <= 0;
                           const isSelected = selectedSlotId === slot.id;
                           return (
                             <button
@@ -365,7 +367,9 @@ export default function AttractionDetail() {
                               disabled={soldOut}
                               onClick={() => {
                                 setSelectedSlotId(slot.id);
-                                setQuantity((q) => Math.min(q, Math.max(1, slot.availableSpots)));
+                                setQuantity((q) =>
+                                  Math.min(Number.isFinite(q) ? q : 1, Math.max(1, remainingSpots)),
+                                );
                               }}
                               className={cn(
                                 'w-full rounded-lg border px-3.5 py-2.5 text-left transition-colors flex items-center justify-between gap-2',
@@ -391,7 +395,7 @@ export default function AttractionDetail() {
                                 <p className="text-xs text-muted-foreground tabular-nums">
                                   {soldOut
                                     ? 'Esgotado'
-                                    : formatPlural(slot.availableSpots, 'vaga disponível', 'vagas disponíveis')}
+                                    : formatPlural(remainingSpots, 'vaga disponível', 'vagas disponíveis')}
                                 </p>
                               </div>
                               <span className="text-sm font-semibold text-foreground tabular-nums">
@@ -405,31 +409,48 @@ export default function AttractionDetail() {
                       </div>
                     </div>
 
-                    {selectedSlot && (
+                    {selectedSlot && (() => {
+                      const selectedRemaining =
+                        selectedSlot.remainingSpots ??
+                        Math.max(0, selectedSlot.capacity - selectedSlot.bookedSpots);
+                      const maxQty = Math.max(1, Math.min(selectedRemaining, 20));
+                      return (
                       <div className="space-y-3 rounded-lg border border-border bg-background p-3.5">
                         <div className="flex items-center justify-between gap-3">
                           <Label htmlFor="slot-qty" className="text-sm">
                             Quantidade de vagas
                           </Label>
-                          <Input
-                            id="slot-qty"
-                            type="number"
-                            min={1}
-                            max={Math.min(selectedSlot.availableSpots, 20)}
-                            value={quantity}
-                            onChange={(e) =>
-                              setQuantity(
-                                Math.max(
-                                  1,
-                                  Math.min(
-                                    Number(e.target.value) || 1,
-                                    Math.min(selectedSlot.availableSpots, 20),
-                                  ),
-                                ),
-                              )
-                            }
-                            className="h-9 w-20 text-center tabular-nums"
-                          />
+                          <div className="inline-flex items-center gap-1.5">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              className="size-9"
+                              aria-label="Diminuir quantidade de vagas"
+                              disabled={quantity <= 1}
+                              onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                            >
+                              <Minus className="size-4" aria-hidden="true" />
+                            </Button>
+                            <span
+                              id="slot-qty"
+                              aria-live="polite"
+                              className="w-10 text-center text-sm font-semibold tabular-nums text-foreground"
+                            >
+                              {quantity}
+                            </span>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              className="size-9"
+                              aria-label="Aumentar quantidade de vagas"
+                              disabled={quantity >= maxQty}
+                              onClick={() => setQuantity((q) => Math.min(q + 1, maxQty))}
+                            >
+                              <Plus className="size-4" aria-hidden="true" />
+                            </Button>
+                          </div>
                         </div>
                         <div className="flex items-baseline justify-between border-t border-border/70 pt-2.5 text-sm">
                           <span className="text-muted-foreground">Subtotal</span>
@@ -440,7 +461,8 @@ export default function AttractionDetail() {
                           </span>
                         </div>
                       </div>
-                    )}
+                      );
+                    })()}
 
                     <Button
                       type="submit"
