@@ -112,11 +112,10 @@ export interface AttractionSlotResponse {
   endAt: string;
   capacity: number;
   bookedSpots: number;
-  availableSpots: number;
+  remainingSpots: number;
   priceOverride: number | null;
   effectivePrice: number;
   status: SlotStatus;
-  createdAt: string;
 }
 
 // ──── Reviews ─────────────────────────────────────────────────────────────────

@@ -7,7 +7,7 @@
 [![TanStack Query](https://img.shields.io/badge/TanStack_Query-v5-ff4154?logo=react-query&logoColor=white)](https://tanstack.com/query)
 [![Leaflet](https://img.shields.io/badge/Leaflet-v1.9-green?logo=leaflet&logoColor=white)](https://leafletjs.com/)
 
-Interface web da plataforma **Titureco** para busca de passeios com guias locais por palavra-chave ou raio geoespacial (**PostGIS**), agendamento por data e horário, gestão operacional de participantes e avaliações liberadas após reserva concluída.
+Interface web da plataforma **Titureco Pro** para busca de passeios com guias locais por palavra-chave ou raio geoespacial (**PostGIS**), seleção de horários com capacidade em tempo real, checkout em sandbox (PCI SAQ-A) com hold de 15 minutos, histórico de pagamentos/eventos, gestão de horários e painel financeiro do guia.
 
 ![Titureco Hero Banner](docs/screenshots/hero-banner.png)
 
@@ -19,8 +19,8 @@ Interface web da plataforma **Titureco** para busca de passeios com guias locais
 2. [Fluxos Principais & Telas](#2-fluxos-principais--telas)
    - [Fluxo 1: Descoberta & Filtros de Busca (Turista)](#fluxo-1-descoberta--filtros-de-busca-turista)
    - [Fluxo 2: Exploração Geoespacial "Mapa por Raio"](#fluxo-2-exploração-geoespacial-mapa-por-raio)
-   - [Fluxo 3: Painel Operacional do Guia](#fluxo-3-painel-operacional-do-guia)
-   - [Fluxo 4: Gestão de Reservas & Avaliações](#fluxo-4-gestão-de-reservas--avaliações)
+   - [Fluxo 3: Painel Financeiro e Gestão de Horários do Guia](#fluxo-3-painel-financeiro-e-gestão-de-horários-do-guia)
+   - [Fluxo 4: Reservas por Horário, Checkout, Histórico & Avaliações](#fluxo-4-reservas-por-horário-checkout-histórico--avaliações)
    - [Fluxo 5: Administração de Usuários](#fluxo-5-administração-de-usuários)
 3. [Destaques de Engenharia](#3-destaques-de-engenharia)
    - [TanStack Query v5 vs. useEffect Manual](#-tanstack-query-v5-vs-useeffect-manual)
@@ -55,21 +55,21 @@ flowchart TD
 
     subgraph State["⚡ Camada de Estado & Dados"]
         AuthCtx["AuthContext (Sessão, Login, Logout)"]
-        RQ["TanStack Query Client (Cache, Invalidação, Infinite Scroll)"]
+        RQ["TanStack Query Client (Cache, Polling, Infinite Scroll)"]
         LeafletLib["Leaflet v1.9 + MarkerClusterGroup"]
     end
 
     subgraph Network["🌐 Camada de Comunicação HTTP"]
-        Axios["Instância Axios (baseURL, Headers)"]
+        Axios["Instância Axios (baseURL, Idempotency-Key)"]
         ReqInterceptor["Request Interceptor (Bearer JWT)"]
         ResInterceptor["Response Interceptor 401 (Refresh Token Concorrente)"]
     end
 
-    subgraph Backend["⚙️ Backend API (Spring Boot 3.3)"]
-        SecFilter["Spring Security + RateLimitFilter (Bucket4j)"]
+    subgraph Backend["⚙️ Gateway Go + Backend API (Spring Boot 3.3)"]
+        GW["Crypto-Gateway (Rate Limit + Booking RL)"]
         REST["Controllers REST (/api/v1/...)"]
         DB[(PostgreSQL 15 + PostGIS)]
-        RedisCache[(Redis Cache & JWT Blacklist)]
+        RedisCache[(Redis Cache & Rate Limit)]
     end
 
     UI --> Forms
@@ -83,8 +83,8 @@ flowchart TD
     AuthCtx --> Axios
     Axios --> ReqInterceptor
     ReqInterceptor --> ResInterceptor
-    ResInterceptor <-->|JSON REST| SecFilter
-    SecFilter --> REST
+    ResInterceptor <-->|JSON REST| GW
+    GW --> REST
     REST --> DB
     REST --> RedisCache
 ```
@@ -118,27 +118,29 @@ Usa a API de Geolocalização do navegador e consulta os endpoints espaciais **P
 
 ---
 
-### Fluxo 3: Painel Operacional do Guia
+### Fluxo 3: Painel Financeiro e Gestão de Horários do Guia
 
-Painel para guias acompanharem indicadores de reservas e gerenciarem seus passeios cadastrados.
+Painel para guias acompanharem indicadores financeiros, ocupação de turmas, reservas e gerenciarem horários e participantes.
 
 ![Dashboard do Guia com Métricas e Gestão](docs/screenshots/guide-dashboard.png)
 
-- **Indicadores operacionais (KPIs):** faixa única com total de passeios cadastrados, total de reservas, confirmadas/concluídas e nota média geral em algarismos tabulares (`tabular-nums`).
-- **Distribuição por status:** barra percentual segmentada por status (`CONFIRMED`, `COMPLETED`, `PENDING`, `CANCELLED`).
-- **Ações por passeio:** barra dedicada abaixo de cada card para acessar participantes, editar dados via modal ou excluir o passeio.
+- **Indicadores financeiros e operacionais (`GET /api/v1/guide/analytics/summary`):** receita confirmada, valores em pagamento (hold), reembolsos processados e taxa média de ocupação com horários abertos e nota média em `tabular-nums`.
+- **Distribuição por status:** barra percentual segmentada (`PENDING_PAYMENT`, `PENDING`, `CONFIRMED`, `COMPLETED`, `CANCELLED`, `EXPIRED`).
+- **Gestão de horários (`/guide/attractions/:id/slots`):** criação de horário avulso ou em lote por intervalo de datas/dias da semana, visualização de ocupação (`bookedSpots / capacity`) e cancelamento com reembolso automático em lote.
+- **Participantes (`/guide/attractions/:id/participants`):** exibe vagas/valor, modal de histórico (pagamentos + linha do tempo) e ações de confirmação/conclusão.
 
 ---
 
-### Fluxo 4: Gestão de Reservas & Avaliações
+### Fluxo 4: Reservas por Horário, Checkout, Histórico & Avaliações
 
-Tela para turistas acompanharem passeios agendados, cancelarem reservas futuras e avaliarem passeios concluídos.
+Fluxo ponta a ponta para turistas escolherem horários, pagarem em ambiente sandbox (sem dados de cartão na aplicação), acompanharem o retorno do pagamento e consultarem a trilha de auditoria.
 
 ![Minhas Reservas do Turista](docs/screenshots/tourist-reservations.png)
 
-- **Filtros por status:** botões para filtragem rápida entre `PENDING`, `CONFIRMED`, `COMPLETED` e `CANCELLED` usando mapa único de rótulos e estilos (`STATUS_LABELS` / `STATUS_BADGE_CLASSES`).
-- **Regra de elegibilidade na UI:** o formulário de avaliação só é liberado quando o turista possui uma reserva `COMPLETED` no passeio, espelhando a validação da API.
-- **CRUD de avaliações:** nota de 1 a 5 estrelas (com alvos de toque de `44px`), comentário opcional, edição e exclusão da própria avaliação.
+- **Reserva por horário (`AttractionDetail`):** seleção de horário com vagas em tempo real, quantidade de vagas, subtotal dinâmico, envio de `Idempotency-Key`, confirmação imediata em passeios gratuitos e redirecionamento automático ao checkout para passeios pagos.
+- **Retorno de pagamento (`/reservations/:id/payment-return`):** polling automático a cada 3s enquanto o status for `PENDING_PAYMENT`, exibindo status sincronizado da reserva e do pagamento.
+- **Minhas reservas (`MyReservations`):** filtros por status (incluindo `PENDING_PAYMENT` e `EXPIRED`), contador regressivo em tempo real do hold de 15 min, botão **"Pagar agora"**, cancelamento com aviso da janela de reembolso de 24h e modal **"Histórico"** (`ReservationHistoryDialog`) com pagamentos e linha do tempo de auditoria.
+- **Avaliações:** liberadas após reserva `COMPLETED`, com nota de 1 a 5 estrelas (`44px`), comentário opcional, edição e exclusão.
 
 ---
 
@@ -157,7 +159,7 @@ Rota restrita a administradores (`/admin/users`) para gestão de contas cadastra
 ### ⚡ TanStack Query v5 vs. useEffect Manual
 
 Anteriormente, 6 páginas mantinham estados manuais de `useEffect`, `useState`, `loading` e `error`, gerando múltiplos re-renders e inconsistências de cache. A migração para **TanStack Query**:
-- Centralizou o cache de requisições com `staleTime: 30s`.
+- Centralizou o cache de requisições com `staleTime: 30s` e polling condicional na tela de retorno de pagamento.
 - Aplicou invalidação cirúrgica de cache após mutações (`queryClient.invalidateQueries`).
 - Eliminou mais de 200 linhas de código repetitivo de data fetching imperativo.
 
@@ -196,15 +198,14 @@ Se o `refreshToken` estiver expirado ou revogado no banco (`refresh_tokens`), o 
 
 ### 📦 Code-Splitting e Otimização do Bundle
 
-O mapa do Leaflet e seus assets representam mais de 190 KB de código minificado. Com `React.lazy` e `Suspense`, as rotas pesadas só são baixadas quando o usuário navega até elas:
+O mapa do Leaflet e as telas de horários/retorno de pagamento são carregados sob demanda com `React.lazy` e `Suspense`:
 
 ```
-dist/assets/index-0rrZLRrV.js              311.45 kB │ gzip: 96.94 kB  (Bundle inicial da SPA)
-dist/assets/leaflet-wmXNGrBE.js            193.69 kB │ gzip: 58.51 kB  (Carregado apenas em /nearby, /attractions/:id e /guide/map)
-dist/assets/dialog-BSh7cf-Q.js              52.26 kB │ gzip: 17.64 kB  (Carregado sob demanda em modais)
+dist/assets/index-*.js                     312 kB │ gzip: 97 kB   (Bundle inicial da SPA)
+dist/assets/leaflet-*.js                   193 kB │ gzip: 58 kB   (Carregado apenas em /nearby, /attractions/:id e /guide/map)
+dist/assets/Slots-*.js                      11 kB │ gzip:  3.5 kB (Gestão de horários do guia)
+dist/assets/PaymentReturn-*.js               5 kB │ gzip:  1.8 kB (Retorno de pagamento com polling)
 ```
-
-O bundle principal caiu de **604 KB em arquivo único** para **311 KB**.
 
 ---
 
@@ -226,15 +227,13 @@ titureco-frontend/
 ├── public/
 │   ├── favicon.svg          # Ícone da aplicação
 │   └── og-image.png         # Imagem de prévia para redes sociais (1200x630)
-├── scripts/
-│   └── generate_screenshots.py # Script gerador de mockups em alta resolução
 ├── src/
-│   ├── assets/              # Estilos e ícones
 │   ├── components/
 │   │   ├── ui/              # Componentes base (Button, Card, Dialog, Table, Badge, etc.)
 │   │   ├── AttractionCard.tsx  # Card do passeio (variantes padrão e featured + skeletons)
 │   │   ├── Navbar.tsx       # Barra de navegação com menu mobile, papéis em pt-BR e dark mode
 │   │   ├── ProtectedRoute.tsx # Guardião de rotas com preservação de rota de retorno
+│   │   ├── ReservationHistoryDialog.tsx # Modal de histórico de pagamentos e linha do tempo de auditoria
 │   │   └── ErrorBoundary.tsx # Captura de erros de runtime do React
 │   ├── contexts/
 │   │   └── AuthContext.tsx  # Sessão do usuário autenticado e limpeza de cache no logout
@@ -244,20 +243,22 @@ titureco-frontend/
 │   │   ├── hooks.ts         # usePageTitle, useDebouncedValue, useMyAttractions (?guideId=)
 │   │   ├── leaflet.ts       # Setup de ícones, MarkerClusterGroup e constantes OSM
 │   │   ├── theme.ts         # Hook useIsDark e sincronização de tema sem re-render
-│   │   ├── utils.ts         # cn, formatBRL, formatPlural, STATUS_LABELS, ROLE_LABELS, getAttractionImage, attractionSchema e getErrorMessage
-│   │   └── utils.test.ts    # Testes unitários de utilitários, labels e schemas (Vitest)
+│   │   ├── utils.ts         # Formatação BRL/hold, labels de status/pagamento/eventos, Idempotency-Key e schemas Zod
+│   │   └── utils.test.ts    # Testes unitários de utilitários, holds e schemas (Vitest)
 │   ├── pages/
 │   │   ├── admin/
 │   │   │   └── AdminUsers.tsx      # Gestão de usuários (nome, e-mail, role), promoção e exclusão
 │   │   ├── guide/
-│   │   │   ├── Dashboard.tsx       # Métricas, distribuição de status e ações
+│   │   │   ├── Dashboard.tsx       # KPIs financeiros/ocupação, distribuição de status e ações
 │   │   │   ├── MapRegister.tsx     # Cadastro/edição de atração direto no mapa
-│   │   │   └── Participants.tsx    # Confirmação e conclusão de reservas
+│   │   │   ├── Participants.tsx    # Participantes, valores, histórico e conclusão
+│   │   │   └── Slots.tsx           # Gestão de horários avulsos/lote e cancelamento com reembolso
 │   │   ├── tourist/
-│   │   │   ├── AttractionDetail.tsx # Detalhes, agendamento de passeio e reviews
+│   │   │   ├── AttractionDetail.tsx # Seletor de horários, quantidade, subtotal, checkout e reviews
 │   │   │   ├── Feed.tsx            # Feed infinito com busca debounced e ordenação
-│   │   │   ├── MyReservations.tsx  # Minhas reservas e cancelamento
+│   │   │   ├── MyReservations.tsx  # Minhas reservas, countdown de hold, checkout, cancelamento e histórico
 │   │   │   ├── MyReservations.test.tsx # Testes de integração da tela de reservas (Vitest + RTL)
+│   │   │   ├── PaymentReturn.tsx   # Tela de retorno do pagamento com polling automático
 │   │   │   └── NearbyMap.tsx       # Mapa de atrações próximas com raio PostGIS
 │   │   ├── Login.tsx        # Formulário com React Hook Form + Zod
 │   │   ├── Login.test.tsx   # Testes do fluxo de login, redirecionamento por role e erro 429
