@@ -60,7 +60,7 @@ export default function ReservationHistoryDialog({
       <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-heading text-2xl font-normal">
-            Histórico da reserva
+            istórico da reserva
           </DialogTitle>
         </DialogHeader>
 

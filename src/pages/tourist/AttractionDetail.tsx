@@ -17,7 +17,6 @@ import type {
 } from '@/types/api';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
@@ -29,7 +28,6 @@ import {
   formatPlural,
   getAttractionImage,
   getErrorMessage,
-  toLocalDateISO,
 } from '@/lib/utils';
 import { usePageTitle } from '@/lib/hooks';
 
@@ -41,8 +39,6 @@ export default function AttractionDetail() {
 
   const [selectedSlotId, setSelectedSlotId] = useState<string>('');
   const [quantity, setQuantity] = useState<number>(1);
-  const [reserveDate, setReserveDate] = useState('');
-  const [reserveHour, setReserveHour] = useState('09:00');
 
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
@@ -57,7 +53,7 @@ export default function AttractionDetail() {
     },
   });
 
-  const { data: slots = [] } = useQuery({
+  const { data: slots = [], isLoading: slotsLoading } = useQuery({
     queryKey: ['slots', id],
     enabled: Boolean(id),
     queryFn: async () => {
@@ -100,10 +96,12 @@ export default function AttractionDetail() {
 
   const reserveMutation = useMutation({
     mutationFn: async () => {
-      if (!id) return null;
-      const body: ReservationRequest = selectedSlot
-        ? { attractionId: id, slotId: selectedSlot.id, quantity }
-        : { attractionId: id, reservedFor: `${reserveDate}T${reserveHour}:00` };
+      if (!id || !selectedSlot) return null;
+      const body: ReservationRequest = {
+        attractionId: id,
+        slotId: selectedSlot.id,
+        quantity,
+      };
 
       const { data: reservation } = await api.post<ReservationResponse>(
         '/api/v1/reservations',
@@ -147,8 +145,6 @@ export default function AttractionDetail() {
       );
       setSelectedSlotId('');
       setQuantity(1);
-      setReserveDate('');
-      setReserveHour('09:00');
       navigate('/reservations');
     },
     onError: (err) => {
@@ -196,18 +192,8 @@ export default function AttractionDetail() {
 
   function handleReserve(e: FormEvent) {
     e.preventDefault();
-    if (slots.length > 0) {
-      if (!selectedSlot) {
-        toast.error('Selecione um horário disponível.');
-        return;
-      }
-      reserveMutation.mutate();
-      return;
-    }
-    if (!reserveDate) return;
-    const selected = new Date(`${reserveDate}T${reserveHour}:00`);
-    if (Number.isNaN(selected.getTime()) || selected <= new Date()) {
-      toast.error('A data e o horário da reserva precisam estar no futuro.');
+    if (!selectedSlot) {
+      toast.error('Selecione um horário disponível.');
       return;
     }
     reserveMutation.mutate();
@@ -257,10 +243,7 @@ export default function AttractionDetail() {
   const avgRating = Number(a.ratingAverage || 0).toFixed(1);
   const reviewCount = a.reviewCount || 0;
   const spots = a.availableSpots || 0;
-  const now = new Date();
-  const tomorrowIso = toLocalDateISO(
-    new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1),
-  );
+  const canManageSlots = user?.role === 'ADMIN' || (user?.role === 'GUIDE' && user.id === a.guideId);
 
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-6 pb-16 space-y-10">
@@ -340,7 +323,9 @@ export default function AttractionDetail() {
               </div>
               <span className="inline-flex items-center gap-1.5 rounded-md bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground tabular-nums">
                 <Users className="size-3.5" aria-hidden="true" />
-                {formatPlural(spots, 'vaga/dia', 'vagas/dia')}
+                {slots.length > 0
+                  ? formatPlural(slots.length, 'horário aberto', 'horários abertos')
+                  : formatPlural(spots, 'vaga/dia', 'vagas/dia')}
               </span>
             </div>
 
@@ -350,7 +335,12 @@ export default function AttractionDetail() {
                   Reservar passeio
                 </h2>
 
-                {slots.length > 0 ? (
+                {slotsLoading ? (
+                  <div className="space-y-2 animate-pulse">
+                    <div className="h-16 rounded-lg bg-muted" />
+                    <div className="h-16 rounded-lg bg-muted" />
+                  </div>
+                ) : slots.length > 0 ? (
                   <>
                     <div className="space-y-2">
                       <Label>Escolha um horário</Label>
@@ -487,56 +477,20 @@ export default function AttractionDetail() {
                     )}
                   </>
                 ) : (
-                  <>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div className="space-y-1.5">
-                        <Label htmlFor="reserveDate">Data</Label>
-                        <Input
-                          id="reserveDate"
-                          type="date"
-                          min={tomorrowIso}
-                          value={reserveDate}
-                          className="h-11 bg-background"
-                          onClick={(e) => {
-                            try {
-                              (e.target as HTMLInputElement).showPicker();
-                            } catch {
-                              // ignore on browsers without showPicker
-                            }
-                          }}
-                          onChange={(e: ChangeEvent<HTMLInputElement>) => setReserveDate(e.target.value)}
-                          required
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="reserveHour">Horário</Label>
-                        <select
-                          id="reserveHour"
-                          value={reserveHour}
-                          onChange={(e) => setReserveHour(e.target.value)}
-                          className="flex h-11 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                          required
-                        >
-                          {Array.from({ length: 24 }, (_, i) => {
-                            const h = i.toString().padStart(2, '0');
-                            return (
-                              <option key={h} value={`${h}:00`}>
-                                {h}:00
-                              </option>
-                            );
-                          })}
-                        </select>
-                      </div>
-                    </div>
-                    <Button
-                      type="submit"
-                      className="h-11 w-full gap-2"
-                      disabled={reserveMutation.isPending}
+                  <div className="rounded-lg border border-border bg-background p-4 space-y-3">
+                    <p className="text-sm font-medium text-foreground">
+                      Sem horários disponíveis no momento
+                    </p>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      O guia ainda não abriu novas turmas futuras para este passeio.
+                    </p>
+                    <Link
+                      to="/"
+                      className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-9 w-full')}
                     >
-                      <Calendar className="size-4" aria-hidden="true" />
-                      {reserveMutation.isPending ? 'Reservando…' : 'Confirmar reserva'}
-                    </Button>
-                  </>
+                      Explorar outros passeios
+                    </Link>
+                  </div>
                 )}
               </form>
             )}
@@ -544,7 +498,7 @@ export default function AttractionDetail() {
             {!user && (
               <div className="space-y-3">
                 <p className="text-sm text-muted-foreground">
-                  Entre com uma conta de turista para escolher data, reservar vagas e avaliar após concluir o passeio.
+                  Entre com uma conta de turista para escolher um horário, reservar vagas e pagar com segurança.
                 </p>
                 <div className="flex flex-col sm:flex-row gap-2">
                   <Link
@@ -564,9 +518,19 @@ export default function AttractionDetail() {
             )}
 
             {user && user.role !== 'TOURIST' && (
-              <p className="text-sm text-muted-foreground">
-                Agendamentos de passeio estão disponíveis para contas de turista.
-              </p>
+              <div className="space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  Agendamentos de passeio estão disponíveis para contas de turista.
+                </p>
+                {canManageSlots && (
+                  <Link
+                    to={`/guide/attractions/${a.id}/slots`}
+                    className={cn(buttonVariants({ variant: 'outline', size: 'default' }), 'h-10 w-full')}
+                  >
+                    {slots.length === 0 ? 'Cadastrar horários' : 'Gerenciar horários'}
+                  </Link>
+                )}
+              </div>
             )}
           </div>
         </aside>
