@@ -28,6 +28,7 @@ import {
   formatPlural,
   getAttractionImage,
   getErrorMessage,
+  redirectToCheckout,
 } from '@/lib/utils';
 import { usePageTitle } from '@/lib/hooks';
 
@@ -126,15 +127,11 @@ export default function AttractionDetail() {
       queryClient.invalidateQueries({ queryKey: ['attraction', id] });
 
       if (result.payment?.checkoutUrl) {
-        const url = result.payment.checkoutUrl;
-        toast.success('Vagas reservadas por 15 minutos. Redirecionando para pagamento…');
-        if (url.startsWith(window.location.origin)) {
-          navigate(url.slice(window.location.origin.length));
-        } else if (url.startsWith('/')) {
-          navigate(url);
-        } else {
-          window.location.assign(url);
+        if (!redirectToCheckout(result.payment.checkoutUrl, navigate)) {
+          toast.error('URL de checkout inválida.');
+          return;
         }
+        toast.success('Vagas reservadas por 15 minutos. Redirecionando para pagamento…');
         return;
       }
 
