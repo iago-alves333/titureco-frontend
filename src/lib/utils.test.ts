@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   attractionSchema,
   createIdempotencyKey,
@@ -6,6 +6,7 @@ import {
   formatPlural,
   formatRemainingHold,
   getErrorMessage,
+  redirectToCheckout,
   ROLE_LABELS,
   STATUS_LABELS,
   toLocalDateISO,
@@ -82,5 +83,16 @@ describe('utils', () => {
     const k2 = createIdempotencyKey();
     expect(k1).toBeTruthy();
     expect(k1).not.toBe(k2);
+  });
+
+  it('redirectToCheckout navigates same-origin URLs and rejects unsafe protocols', () => {
+    const navigate = vi.fn();
+    expect(redirectToCheckout('/reservations/123/payment-return?ok=1', navigate)).toBe(true);
+    expect(navigate).toHaveBeenCalledWith('/reservations/123/payment-return?ok=1');
+
+    navigate.mockClear();
+    expect(redirectToCheckout('javascript:alert(1)', navigate)).toBe(false);
+    expect(redirectToCheckout('data:text/html,<h1>x</h1>', navigate)).toBe(false);
+    expect(navigate).not.toHaveBeenCalled();
   });
 });

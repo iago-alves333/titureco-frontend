@@ -50,7 +50,7 @@ jobs:
             --config p/typescript \
             --config p/react \
             --config p/secrets \
-            --sarif --output semgrep.sarif \
+            --sarif-output=semgrep.sarif \
             --error
 
       - name: Upload Semgrep SARIF
@@ -91,7 +91,7 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
 
       - name: Run Trivy filesystem scan (SARIF)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -102,7 +102,7 @@ jobs:
           output: trivy-fs.sarif
 
       - name: Run Trivy filesystem gate
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .

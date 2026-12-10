@@ -22,6 +22,7 @@ import {
   formatBRL,
   formatRemainingHold,
   getErrorMessage,
+  redirectToCheckout,
   STATUS_BADGE_CLASSES,
   STATUS_LABELS,
 } from '@/lib/utils';
@@ -87,16 +88,8 @@ export default function MyReservations() {
       return data;
     },
     onSuccess: (payment) => {
-      if (!payment.checkoutUrl) {
+      if (!payment.checkoutUrl || !redirectToCheckout(payment.checkoutUrl, navigate)) {
         toast.error('URL de checkout indisponível.');
-        return;
-      }
-      if (payment.checkoutUrl.startsWith(window.location.origin)) {
-        navigate(payment.checkoutUrl.slice(window.location.origin.length));
-      } else if (payment.checkoutUrl.startsWith('/')) {
-        navigate(payment.checkoutUrl);
-      } else {
-        window.location.assign(payment.checkoutUrl);
       }
     },
     onError: (err) => {

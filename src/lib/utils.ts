@@ -95,11 +95,31 @@ export const ROLE_LABELS: Record<Role, string> = {
   ADMIN: 'Admin',
 }
 
+const ATTRACTION_IMAGE_MAP = new Map<string, string>(Object.entries(attractionImages))
+
 export function getAttractionImage(id: string, width = 800, height = 600): string {
   return (
-    (attractionImages as Record<string, string>)[id] ||
-    `https://picsum.photos/seed/${id}/${width}/${height}`
+    ATTRACTION_IMAGE_MAP.get(id) ??
+    `https://picsum.photos/seed/${encodeURIComponent(id)}/${width}/${height}`
   )
+}
+
+/** Validates checkout URL protocol (http/https only) before navigating internally or externally. */
+export function redirectToCheckout(url: string, navigate: (to: string) => void): boolean {
+  try {
+    const parsed = new URL(url, window.location.origin)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return false
+    }
+    if (parsed.origin === window.location.origin) {
+      navigate(`${parsed.pathname}${parsed.search}${parsed.hash}`)
+    } else {
+      window.location.assign(parsed.href)
+    }
+    return true
+  } catch {
+    return false
+  }
 }
 
 export function toLocalDateISO(date: Date = new Date()): string {
