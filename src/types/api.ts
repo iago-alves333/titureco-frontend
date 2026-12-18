@@ -205,6 +205,33 @@ export interface GuideSummaryResponse {
   expiredReservations: number;
 }
 
+export type NotificationStatus = 'SENT' | 'SKIPPED_BY_PREFERENCE' | 'FAILED';
+
+export interface NotificationPreferenceResponse {
+  emailBookingConfirmed: boolean;
+  emailPaymentUpdates: boolean;
+  emailCancellations: boolean;
+  updatedAt: string | null;
+}
+
+export interface UpdateNotificationPreferenceRequest {
+  emailBookingConfirmed: boolean;
+  emailPaymentUpdates: boolean;
+  emailCancellations: boolean;
+}
+
+export interface NotificationLogResponse {
+  id: string;
+  reservationId: string | null;
+  eventType: string;
+  channel: 'EMAIL';
+  subject: string;
+  bodyPreview: string;
+  status: NotificationStatus;
+  provider: string;
+  createdAt: string;
+}
+
 // ──── Page DTO ───────────────────────────────────────────────────────────────
 
 export interface PageDTO<T> {
