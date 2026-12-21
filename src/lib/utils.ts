@@ -2,7 +2,7 @@ import { type ClassValue, clsx } from 'clsx'
 import { twMerge } from 'tailwind-merge'
 import { z } from 'zod'
 import attractionImages from '@/data/attraction-images.json'
-import type { PaymentStatus, Role, Status } from '@/types/api'
+import type { NotificationStatus, PaymentStatus, Role, Status } from '@/types/api'
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -70,6 +70,18 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   LATE_PAYMENT_REFUNDED: 'Pagamento tardio reembolsado',
   RESERVATION_CONFIRMED: 'Confirmada pelo guia',
   RESERVATION_COMPLETED: 'Passeio concluído',
+}
+
+export const NOTIFICATION_STATUS_LABELS: Record<NotificationStatus, string> = {
+  SENT: 'Enviada',
+  SKIPPED_BY_PREFERENCE: 'Silenciada',
+  FAILED: 'Falha no envio',
+}
+
+export const NOTIFICATION_STATUS_BADGE_CLASSES: Record<NotificationStatus, string> = {
+  SENT: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30',
+  SKIPPED_BY_PREFERENCE: 'bg-muted text-muted-foreground border-border',
+  FAILED: 'bg-red-500/15 text-red-800 dark:text-red-300 border-red-500/30',
 }
 
 export function createIdempotencyKey(): string {
