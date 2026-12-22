@@ -328,7 +328,20 @@ titureco-frontend/
 
 ---
 
-## 6. Credenciais de Teste
+## 6. Privacidade, Cookies e LGPD (Portfólio)
+
+A aplicação demonstra boas práticas de conformidade com a **LGPD** em ambiente sandbox (sem cookies de rastreamento ou anúncios):
+
+- **Páginas públicas:** `/privacidade` (matriz dado × finalidade × base legal × retenção), `/termos` (regras de hold de 15 min, reembolso ≥ 24h e avaliações pós-`COMPLETED`) e `/cookies` (inventário real de `localStorage`).
+- **Central de Cookies sem dark patterns (`CookieConsentBanner`):** banner na 1ª visita com *"Usar apenas essenciais"* e *"Aceitar opcionais"* em mesmo destaque, além de modal *"Personalizar"* reabrível pelo rodapé (`Footer`) ou por `/cookies`.
+  - **Essenciais:** `accessToken`, `refreshToken`, `theme` e `titureco_consent_v1`.
+  - **Opcional (opt-in):** `titureco_nearby_radius` (lembra o raio escolhido em `/nearby`; apagada imediatamente ao revogar consentimento).
+- **Aceite versionado no cadastro (`/register`):** checkbox obrigatório enviando `acceptedTerms: true` e `termsVersion: '1.0'`.
+- **Autoatendimento LGPD em `/profile`:** exibe data/versão do aceite, permite **baixar dados pessoais em JSON** (`GET /api/v1/users/me/data-export`) e **excluir/anonimizar a conta** (`POST /api/v1/users/me/anonymize`) preservando a integridade das reservas históricas.
+
+---
+
+## 7. Credenciais de Teste
 
 Quando o backend é iniciado com o profile `dev` (`--spring.profiles.active=dev`), a migration `V2__Insert_Initial_Data.sql` cria automaticamente as seguintes contas de demonstração:
 

@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -19,6 +20,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import {
   cn,
   EVENT_TYPE_LABELS,
@@ -75,8 +84,10 @@ const PREFERENCE_ITEMS: Array<{
 
 export default function Profile() {
   usePageTitle('Meu Perfil');
-  const { user, refreshUser } = useAuth();
+  const { user, refreshUser, logout } = useAuth();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [confirmAnonymizeOpen, setConfirmAnonymizeOpen] = useState(false);
 
   const { data: profile, isLoading } = useQuery({
     queryKey: ['auth', 'me', user?.id],
@@ -172,6 +183,43 @@ export default function Profile() {
     };
     updatePreferencesMutation.mutate(next);
   }
+
+  const exportDataMutation = useMutation({
+    mutationFn: async () => {
+      const { data } = await api.get('/api/v1/users/me/data-export');
+      return data;
+    },
+    onSuccess: (data) => {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'titureco-dados-pessoais.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success('Exportação LGPD baixada com sucesso.');
+    },
+    onError: (err) => {
+      toast.error(getErrorMessage(err, 'Não foi possível exportar seus dados.'));
+    },
+  });
+
+  const anonymizeMutation = useMutation({
+    mutationFn: async () => {
+      await api.post('/api/v1/users/me/anonymize');
+    },
+    onSuccess: async () => {
+      setConfirmAnonymizeOpen(false);
+      await logout();
+      toast.success('Conta anonimizada e sessão encerrada.');
+      navigate('/login', { replace: true });
+    },
+    onError: (err) => {
+      toast.error(getErrorMessage(err, 'Não foi possível anonimizar a conta.'));
+    },
+  });
 
   return (
     <div className="mx-auto max-w-2xl px-4 sm:px-6 pt-8 pb-16 space-y-6">
@@ -377,6 +425,82 @@ export default function Profile() {
           )}
         </CardContent>
       </Card>
+
+      <Card className="border border-border bg-card shadow-sm">
+        <CardHeader>
+          <CardTitle className="font-heading text-xl font-normal">
+            Privacidade e seus dados (LGPD)
+          </CardTitle>
+          <CardDescription>
+            Exerça seus direitos de portabilidade e eliminação por anonimização (Art. 18 da LGPD).
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {profile?.termsAcceptedAt && (
+            <p className="text-xs text-muted-foreground">
+              Termos de Uso e Política de Privacidade{' '}
+              <span className="font-medium text-foreground">
+                v{profile.termsVersion ?? '1.0'}
+              </span>{' '}
+              aceitos em{' '}
+              {new Date(profile.termsAcceptedAt).toLocaleString('pt-BR', {
+                dateStyle: 'short',
+                timeStyle: 'short',
+              })}
+              .
+            </p>
+          )}
+          <div className="flex flex-wrap gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={exportDataMutation.isPending}
+              onClick={() => exportDataMutation.mutate()}
+            >
+              {exportDataMutation.isPending ? 'Gerando arquivo…' : 'Baixar meus dados (JSON)'}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => setConfirmAnonymizeOpen(true)}
+            >
+              Excluir e anonimizar conta
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Dialog open={confirmAnonymizeOpen} onOpenChange={setConfirmAnonymizeOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-2xl font-normal">
+              Anonimizar conta?
+            </DialogTitle>
+            <DialogDescription>
+              Seu nome, e-mail e senha serão substituídos de forma irreversível e todos os tokens
+              de sessão serão revogados. O histórico estatístico de reservas permanece preservado
+              para integridade de auditoria.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmAnonymizeOpen(false)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={anonymizeMutation.isPending}
+              onClick={() => anonymizeMutation.mutate()}
+            >
+              {anonymizeMutation.isPending ? 'Anonimizando…' : 'Confirmar anonimização'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

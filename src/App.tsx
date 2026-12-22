@@ -5,6 +5,8 @@ import { Toaster } from 'sonner';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import Navbar from '@/components/Navbar';
+import Footer from '@/components/Footer';
+import CookieConsentBanner from '@/components/CookieConsentBanner';
 import { useIsDark } from '@/lib/theme';
 
 // Code-split pages (keeps Leaflet & route chunks out of initial bundle)
@@ -21,6 +23,9 @@ const GuideParticipants = lazy(() => import('@/pages/guide/Participants'));
 const GuideSlots = lazy(() => import('@/pages/guide/Slots'));
 const GuideMapRegister = lazy(() => import('@/pages/guide/MapRegister'));
 const AdminUsers = lazy(() => import('@/pages/admin/AdminUsers'));
+const PrivacyPolicy = lazy(() => import('@/pages/legal/PrivacyPolicy'));
+const TermsOfUse = lazy(() => import('@/pages/legal/TermsOfUse'));
+const CookiePolicy = lazy(() => import('@/pages/legal/CookiePolicy'));
 const NotFound = lazy(() => import('@/pages/NotFound'));
 
 function PageFallback() {
@@ -33,7 +38,7 @@ function PageFallback() {
 
 function Layout({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="flex min-h-screen flex-col bg-background">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-4 focus:z-[60] focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-md focus:outline-none focus:ring-3 focus:ring-ring/50"
@@ -41,9 +46,10 @@ function Layout({ children }: { children: ReactNode }) {
         Pular para o conteúdo
       </a>
       <Navbar />
-      <main id="main-content" tabIndex={-1} className="outline-none">
+      <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
         {children}
       </main>
+      <Footer />
     </div>
   );
 }
@@ -69,6 +75,9 @@ export default function App() {
             <Route path="/" element={<Layout><Feed /></Layout>} />
             <Route path="/nearby" element={<Layout><NearbyMap /></Layout>} />
             <Route path="/attractions/:id" element={<Layout><AttractionDetail /></Layout>} />
+            <Route path="/privacidade" element={<Layout><PrivacyPolicy /></Layout>} />
+            <Route path="/termos" element={<Layout><TermsOfUse /></Layout>} />
+            <Route path="/cookies" element={<Layout><CookiePolicy /></Layout>} />
 
             {/* Authenticated Tourist / Admin */}
             <Route
@@ -146,6 +155,7 @@ export default function App() {
             <Route path="*" element={<Layout><NotFound /></Layout>} />
           </Routes>
         </Suspense>
+        <CookieConsentBanner />
       </AuthProvider>
     </BrowserRouter>
   );

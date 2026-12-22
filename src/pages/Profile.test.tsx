@@ -7,10 +7,13 @@ import Profile from './Profile';
 import api from '@/services/api';
 import { toast } from 'sonner';
 
+const mockLogout = vi.fn().mockResolvedValue(undefined);
+
 vi.mock('@/services/api', () => ({
   default: {
     get: vi.fn(),
     put: vi.fn(),
+    post: vi.fn(),
   },
 }));
 
@@ -18,6 +21,7 @@ vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({
     user: { id: 'tourist-1', name: 'Maria', role: 'TOURIST' },
     refreshUser: vi.fn(),
+    logout: mockLogout,
   }),
 }));
 
@@ -144,5 +148,54 @@ describe('Profile Page', () => {
     expect(
       await screen.findByText('Nenhuma notificação registrada até o momento.'),
     ).toBeInTheDocument();
+  });
+
+  it('downloads personal data JSON on LGPD export click', async () => {
+    const user = userEvent.setup();
+    const createObjectURL = vi.fn(() => 'blob:mock-url');
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL }));
+
+    mockApi.get.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/auth/me') {
+        return { data: { ...mockProfile, termsVersion: '1.0', termsAcceptedAt: '2026-12-20T10:00:00' } };
+      }
+      if (url === '/api/v1/users/me/notification-preferences') return { data: mockPrefs };
+      if (url === '/api/v1/notifications/mine') return { data: { content: [] } };
+      if (url === '/api/v1/users/me/data-export') return { data: { profile: mockProfile } };
+      return { data: {} };
+    });
+
+    renderWithProviders(<Profile />);
+
+    const exportBtn = await screen.findByRole('button', { name: 'Baixar meus dados (JSON)' });
+    await user.click(exportBtn);
+
+    await waitFor(() => {
+      expect(mockApi.get).toHaveBeenCalledWith('/api/v1/users/me/data-export');
+      expect(toast.success).toHaveBeenCalledWith('Exportação LGPD baixada com sucesso.');
+    });
+  });
+
+  it('anonymizes account after confirmation dialog and calls logout', async () => {
+    const user = userEvent.setup();
+    mockApi.get.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/auth/me') return { data: mockProfile };
+      if (url === '/api/v1/users/me/notification-preferences') return { data: mockPrefs };
+      if (url === '/api/v1/notifications/mine') return { data: { content: [] } };
+      return { data: {} };
+    });
+    mockApi.post.mockResolvedValueOnce({ data: undefined });
+
+    renderWithProviders(<Profile />);
+
+    await user.click(await screen.findByRole('button', { name: 'Excluir e anonimizar conta' }));
+    await user.click(await screen.findByRole('button', { name: 'Confirmar anonimização' }));
+
+    await waitFor(() => {
+      expect(mockApi.post).toHaveBeenCalledWith('/api/v1/users/me/anonymize');
+      expect(mockLogout).toHaveBeenCalled();
+      expect(toast.success).toHaveBeenCalledWith('Conta anonimizada e sessão encerrada.');
+    });
   });
 });

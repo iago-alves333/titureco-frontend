@@ -38,6 +38,8 @@ export interface RegisterRequest {
   name: string;
   email: string;
   password: string;
+  acceptedTerms?: boolean;
+  termsVersion?: string;
 }
 
 export interface RefreshRequest {
@@ -55,6 +57,8 @@ export interface UserResponse {
   email: string;
   role: Role;
   createdAt: string;
+  termsVersion?: string | null;
+  termsAcceptedAt?: string | null;
 }
 
 export interface UpdateProfileRequest {

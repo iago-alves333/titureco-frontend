@@ -22,6 +22,9 @@ const registerSchema = z.object({
     .string()
     .min(6, 'A senha deve ter entre 6 e 50 caracteres')
     .max(50, 'A senha deve ter entre 6 e 50 caracteres'),
+  acceptedTerms: z.boolean().refine((val) => val === true, {
+    message: 'Você precisa aceitar os Termos de Uso e a Política de Privacidade',
+  }),
 });
 
 type RegisterFormValues = z.infer<typeof registerSchema>;
@@ -36,12 +39,18 @@ export default function Register() {
     formState: { errors, isSubmitting },
   } = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { name: '', email: '', password: '' },
+    defaultValues: { name: '', email: '', password: '', acceptedTerms: false },
   });
 
   async function onSubmit(values: RegisterFormValues) {
     try {
-      await api.post('/api/v1/auth/register', values);
+      await api.post('/api/v1/auth/register', {
+        name: values.name,
+        email: values.email,
+        password: values.password,
+        acceptedTerms: true,
+        termsVersion: '1.0',
+      });
       toast.success('Conta criada com sucesso! Faça login para continuar.');
       navigate('/login', { replace: true });
     } catch (err) {
@@ -127,6 +136,34 @@ export default function Register() {
                 />
                 {errors.password && (
                   <p className="text-xs text-destructive">{errors.password.message}</p>
+                )}
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-start gap-2.5 pt-1">
+                  <input
+                    id="acceptedTerms"
+                    type="checkbox"
+                    className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-primary"
+                    aria-invalid={Boolean(errors.acceptedTerms)}
+                    {...register('acceptedTerms')}
+                  />
+                  <Label
+                    htmlFor="acceptedTerms"
+                    className="text-xs leading-relaxed font-normal text-muted-foreground"
+                  >
+                    Li e concordo com os{' '}
+                    <Link to="/termos" className="underline underline-offset-2 text-foreground hover:text-primary">
+                      Termos de Uso
+                    </Link>{' '}
+                    e a{' '}
+                    <Link to="/privacidade" className="underline underline-offset-2 text-foreground hover:text-primary">
+                      Política de Privacidade (LGPD)
+                    </Link>
+                    .
+                  </Label>
+                </div>
+                {errors.acceptedTerms && (
+                  <p className="text-xs text-destructive">{errors.acceptedTerms.message}</p>
                 )}
               </div>
               <Button type="submit" className="h-11 w-full" disabled={isSubmitting}>

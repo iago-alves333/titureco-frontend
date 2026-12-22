@@ -14,6 +14,7 @@ import {
   TILE_URL,
 } from '@/lib/leaflet';
 import { cn, formatBRL, formatPlural, getErrorMessage } from '@/lib/utils';
+import { canStorePreferences, NEARBY_RADIUS_STORAGE_KEY } from '@/lib/consent';
 import { useDebouncedValue, usePageTitle } from '@/lib/hooks';
 
 const DEFAULT_ZOOM = 13;
@@ -31,8 +32,20 @@ export default function NearbyMap() {
   const [userPos, setUserPos] = useState<[number, number]>(DEFAULT_CENTER);
   const [focusPos, setFocusPos] = useState<[number, number]>(DEFAULT_CENTER);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [radiusKm, setRadiusKm] = useState(10);
+  const [radiusKm, setRadiusKm] = useState(() => {
+    if (canStorePreferences()) {
+      const saved = Number(localStorage.getItem(NEARBY_RADIUS_STORAGE_KEY));
+      if (Number.isFinite(saved) && saved >= 1 && saved <= 100) return saved;
+    }
+    return 10;
+  });
   const debouncedRadiusKm = useDebouncedValue(radiusKm, 300);
+
+  useEffect(() => {
+    if (canStorePreferences()) {
+      localStorage.setItem(NEARBY_RADIUS_STORAGE_KEY, String(radiusKm));
+    }
+  }, [radiusKm]);
   const [geoReady, setGeoReady] = useState(() => !navigator.geolocation);
 
   useEffect(() => {

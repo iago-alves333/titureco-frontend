@@ -23,11 +23,12 @@ SPA do **Titureco Pro** para descoberta de passeios (feed + mapa PostGIS), reser
 2. **Titureco Pro (Fase 5):** Seleção de horários (`AttractionSlotResponse`), stepper `-`/`+` de quantidade baseado em `remainingSpots`, redirecionamento para checkout com `Idempotency-Key`, tela de retorno (`/reservations/:id/payment-return`), diálogo de histórico (`ReservationHistoryDialog`), KPIs financeiros no painel do guia, gestão de horários (`Slots.tsx`) e lista de participantes (`Participants.tsx`).
 3. **Opção A (Strict Slot-Only):** Removido o fallback legado de data/hora livre em `AttractionDetail.tsx`; atrações sem horários abertos exibem estado explícito (e CTA para o guia cadastrar horários).
 4. **QA E2E & DevSecOps:** Suíte Playwright local (`tests/e2e/`, gitignored) validando todas as rotas em Desktop/Mobile; pipeline DevSecOps com Gitleaks, Semgrep, `npm audit`, Trivy e GitHub Actions pinadas por SHA.
+5. **Privacidade, Cookies & LGPD (Portfólio):** Central de consentimento de `localStorage` sem dark patterns (`CookieConsentBanner`), páginas legais (`/privacidade`, `/termos`, `/cookies`), rodapé institucional (`Footer`), checkbox de aceite versionado em `/register` e autoatendimento LGPD em `/profile` (exportação JSON + anonimização de conta).
 
 ## 3. Mapa de Rotas & Arquivos Principais
 
 - **Rotas públicas (`src/App.tsx`, todas com `React.lazy`/`Suspense`):**
-  - `/`, `/nearby`, `/attractions/:id`, `/login`, `/register`
+  - `/`, `/nearby`, `/attractions/:id`, `/login`, `/register`, `/privacidade`, `/termos`, `/cookies`
 - **Rotas autenticadas:**
   - Turista/Admin: `/reservations`, `/reservations/:id/payment-return`
   - Qualquer autenticado: `/profile`
@@ -39,6 +40,9 @@ SPA do **Titureco Pro** para descoberta de passeios (feed + mapa PostGIS), reser
   - `src/contexts/AuthContext.tsx`: estado de sessão, limpeza do cache TanStack Query no logout
   - `src/lib/utils.ts`: `formatBRL`, `STATUS_LABELS`, `PAYMENT_STATUS_LABELS`, `EVENT_TYPE_LABELS`, `createIdempotencyKey`, `formatRemainingHold`, `getAttractionImage` (usa `Map` sobre `src/data/attraction-images.json`), `redirectToCheckout` (valida protocolo `http:`/`https:`)
   - `src/lib/leaflet.ts`: configuração de ícones Leaflet para Vite + `MarkerClusterGroup`
+  - `src/lib/consent.ts`: consentimento de armazenamento local (`titureco_consent_v1`) + opt-in para `titureco_nearby_radius`
+  - `src/components/CookieConsentBanner.tsx`: banner/modal sem dark patterns (revogável a qualquer momento)
+  - `src/components/Footer.tsx`: links legais e botão para reabrir preferências de cookies
 
 ## 4. Comandos de Build, Teste & Verificação
 
